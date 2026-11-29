@@ -1,6 +1,8 @@
 ---
-import type { Lang } from "../i18n/ui";
-import { useTranslatedPath, useTranslations } from "../i18n/utils";
+import { instrumentsFor, normalizeRoute } from "../data/instruments";
+import { type Lang, useTranslatedPath, useTranslations } from "../i18n/utils";
+import InstrumentsPanel from "./header/InstrumentsPanel.astro";
+import MobileNav from "./header/MobileNav.astro";
 import LanguagePicker from "./LanguagePicker.astro";
 import SiteLogo from "./SiteLogo.astro";
 import ThemeSwitcher from "./ThemeSwitcher.astro";
@@ -12,124 +14,460 @@ interface Props {
 const { lang = "en" } = Astro.props;
 const t = useTranslations(lang);
 const tp = useTranslatedPath(lang);
+const route = normalizeRoute(Astro.url.pathname);
+const instruments = instrumentsFor(lang);
+const onKhipu = route === "/khipu" || route.startsWith("/khipu/");
+const isActive = (path: string) =>
+	route === path || route.startsWith(`${path}/`);
+
+const commandPayload = {
+	label: t("nav.search"),
+	placeholder: t("nav.search.placeholder"),
+	empty: t("nav.search.empty"),
+	jump: t("nav.search.jump"),
+	groups: [
+		{
+			label: t("nav.search.pages"),
+			items: [
+				{
+					value: "page:home",
+					label: t("footer.home"),
+					href: tp("/"),
+					keywords: ["home", "lab", "index"],
+				},
+				{
+					value: "page:frontier",
+					label: t("frontier.title"),
+					href: tp("/frontier"),
+					keywords: ["frontier", "systems"],
+				},
+				{
+					value: "page:research",
+					label: t("research.title"),
+					href: tp("/research"),
+					keywords: ["research", "log", "milestones"],
+				},
+				{
+					value: "page:support",
+					label: t("support.title"),
+					href: tp("/support"),
+					keywords: ["support", "compute"],
+				},
+				{
+					value: "page:khipu",
+					label: "Khipu Atlas",
+					href: "/khipu",
+					keywords: ["khipu", "quipu", "catalog", "atlas"],
+				},
+				{
+					value: "page:khipu-audit",
+					label: `Khipu ${t("nav.khipu.audit")}`,
+					href: "/khipu/audit",
+					keywords: ["audit", "flags", "discrepancies"],
+				},
+				{
+					value: "page:khipu-compare",
+					label: `Khipu ${t("nav.khipu.compare")}`,
+					href: "/khipu/compare",
+					keywords: ["compare", "align"],
+				},
+			],
+		},
+		{
+			label: t("nav.instruments"),
+			items: instruments.map((item) => ({
+				value: `instrument:${item.slug}`,
+				label: item.name,
+				href: item.href,
+				keywords: [item.slug, item.maturity, ...item.artifacts],
+			})),
+		},
+	],
+};
 ---
 
 <header
-	class="site-header mx-auto flex w-full max-w-[calc(var(--header-width)+(var(--layout-padding)*2))] items-center justify-between px-(--layout-padding)"
+	class="site-header"
+	id="site-header"
+	data-command={JSON.stringify(commandPayload)}
 >
-	<SiteLogo lang={lang} />
-	<nav class="site-header-nav" aria-label="Primary navigation">
-		<span class="site-header-links">
-			<a href={tp("/frontier")} class="nav-link nav-link-primary"
-				>{t("frontier.title")}</a
+	<div class="site-header-inner">
+		<div class="site-header-left"><SiteLogo lang={lang} /></div>
+		<div class="site-header-center">
+			<ui-navigation-menu
+				class="site-nav"
+				role="navigation"
+				aria-label={t("nav.primary")}
 			>
-			<a href={tp("/research")} class="nav-link nav-link-primary"
-				>{t("research.title")}</a
+				<ui-navigation-menu-list>
+					<ui-navigation-menu-item value="frontier">
+						<ui-navigation-menu-link current={isActive("/frontier")}>
+							<a
+								href={tp("/frontier")}
+								class="site-pillar"
+								aria-current={isActive("/frontier") ? "page" : undefined}
+							>
+								{t("frontier.title")}
+							</a>
+						</ui-navigation-menu-link>
+					</ui-navigation-menu-item>
+					<ui-navigation-menu-item value="research">
+						<ui-navigation-menu-link current={isActive("/research")}>
+							<a
+								href={tp("/research")}
+								class="site-pillar"
+								aria-current={isActive("/research") ? "page" : undefined}
+							>
+								{t("research.title")}
+							</a>
+						</ui-navigation-menu-link>
+					</ui-navigation-menu-item>
+					<ui-navigation-menu-item value="instruments">
+						<ui-navigation-menu-trigger>
+							<button
+								type="button"
+								class="site-pillar site-pillar-trigger"
+								data-active={onKhipu ? "" : undefined}
+							>
+								{t("nav.instruments")}
+								<svg
+									aria-hidden="true"
+									focusable="false"
+									class="site-pillar-chevron"
+									width="9"
+									height="6"
+									viewBox="0 0 10 6"
+									fill="none"
+								>
+									<path
+										d="M1 1L5 5L9 1"
+										stroke="currentColor"
+										stroke-width="1.4"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									></path>
+								</svg>
+							</button>
+						</ui-navigation-menu-trigger>
+						<ui-navigation-menu-content
+							keep-mounted="true"
+							side="bottom"
+							align="center"
+							side-offset="12"
+							collision-padding="16"
+						>
+							<InstrumentsPanel lang={lang} variant="menu" />
+						</ui-navigation-menu-content>
+					</ui-navigation-menu-item>
+					<ui-navigation-menu-item value="support">
+						<ui-navigation-menu-link current={isActive("/support")}>
+							<a
+								href={tp("/support")}
+								class="site-pillar"
+								aria-current={isActive("/support") ? "page" : undefined}
+							>
+								{t("support.title")}
+							</a>
+						</ui-navigation-menu-link>
+					</ui-navigation-menu-item>
+				</ui-navigation-menu-list>
+			</ui-navigation-menu>
+		</div>
+		<div class="site-header-right">
+			<button
+				type="button"
+				class="site-search"
+				data-search-trigger
+				aria-label={t("nav.search")}
+				aria-keyshortcuts="Meta+K Control+K"
 			>
-			<a href="/khipu" class="nav-link nav-link-primary">Khipu</a>
-			<a href={tp("/support")} class="nav-link nav-link-primary"
-				>{t("support.title")}</a
-			>
-		</span>
-		<a
-			href="https://github.com/crafter-research"
-			class="github-link site-header-github text-(--color-muted) hover:text-(--color-text) flex items-center transition-colors"
-			target="_blank"
-			rel="noreferrer"
-			aria-label="GitHub"
-			title="GitHub"
-		>
-			<svg
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="currentColor"
-				aria-hidden="true"
-			>
-				<path
-					d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.523 2 12 2Z"
-				/>
-			</svg>
-		</a>
-		<details class="site-header-menu">
-			<summary>
 				<svg
 					aria-hidden="true"
-					width="15"
-					height="15"
-					viewBox="0 0 16 16"
+					focusable="false"
+					width="14"
+					height="14"
+					viewBox="0 0 24 24"
 					fill="none"
 				>
-					<path
-						d="M2 4h12M2 8h12M2 12h12"
+					<circle
+						cx="11"
+						cy="11"
+						r="6.5"
 						stroke="currentColor"
-						stroke-width="1.25"
+						stroke-width="1.6"
+					></circle>
+					<path
+						d="m16 16 4.5 4.5"
+						stroke="currentColor"
+						stroke-width="1.6"
 						stroke-linecap="round"
 					></path>
 				</svg>
-				<span>{t("nav.menu")}</span>
-			</summary>
-			<div class="site-header-menu-panel">
-				<a href={tp("/frontier")}>{t("frontier.title")}</a>
-				<a href={tp("/research")}>{t("research.title")}</a>
-				<a href="/khipu">Khipu</a>
-				<a href={tp("/support")}>{t("support.title")}</a>
+				<span class="site-search-label">{t("nav.search")}</span>
+				<kbd class="site-search-kbd"><span data-search-kbd>⌘K</span></kbd>
+			</button>
+			<div class="site-dock">
+				<button
+					type="button"
+					class="site-agent"
+					data-agent-trigger
+					data-agent-hidden
+					aria-label={t("nav.agent.open")}
+					title={t("nav.agent.open")}
+				>
+					<span class="agent-dot" aria-hidden="true"></span>
+					<span class="site-agent-label">{t("nav.agent")}</span>
+				</button>
+				<ui-menu class="site-display">
+					<ui-menu-trigger>
+						<button
+							type="button"
+							class="site-display-trigger"
+							aria-label={t("nav.display")}
+						>
+							<span class="site-display-lang">{lang.toUpperCase()}</span>
+							<span class="site-display-sep" aria-hidden="true">│</span>
+							<span class="site-display-icons" aria-hidden="true">
+								<svg
+									aria-hidden="true"
+									class="site-display-icon"
+									data-display-theme-icon="system"
+									focusable="false"
+									width="14"
+									height="14"
+									viewBox="0 0 24 24"
+									fill="none"
+								>
+									<rect
+										x="3"
+										y="4"
+										width="18"
+										height="12"
+										rx="2"
+										stroke="currentColor"
+										stroke-width="1.6"
+									></rect>
+									<path
+										d="M8 20h8"
+										stroke="currentColor"
+										stroke-width="1.6"
+										stroke-linecap="round"
+									></path>
+								</svg>
+								<svg
+									aria-hidden="true"
+									data-display-theme-icon="light"
+									focusable="false"
+									width="14"
+									height="14"
+									viewBox="0 0 24 24"
+									fill="none"
+									class="site-display-icon site-display-icon-off"
+								>
+									<circle
+										cx="12"
+										cy="12"
+										r="4"
+										stroke="currentColor"
+										stroke-width="1.6"
+									></circle>
+									<path
+										d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+										stroke="currentColor"
+										stroke-width="1.6"
+										stroke-linecap="round"
+									></path>
+								</svg>
+								<svg
+									aria-hidden="true"
+									data-display-theme-icon="dark"
+									focusable="false"
+									width="14"
+									height="14"
+									viewBox="0 0 24 24"
+									fill="none"
+									class="site-display-icon site-display-icon-off"
+								>
+									<path
+										d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"
+										stroke="currentColor"
+										stroke-width="1.6"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									></path>
+								</svg>
+							</span>
+							<svg
+								aria-hidden="true"
+								focusable="false"
+								class="site-display-chevron"
+								width="9"
+								height="6"
+								viewBox="0 0 10 6"
+								fill="none"
+							>
+								<path
+									d="M1 1L5 5L9 1"
+									stroke="currentColor"
+									stroke-width="1.4"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								></path>
+							</svg>
+						</button>
+					</ui-menu-trigger>
+					<ui-menu-content side="bottom" align="end" side-offset="12">
+						<LanguagePicker lang={lang} />
+						<ui-menu-separator></ui-menu-separator>
+						<ThemeSwitcher lang={lang} />
+					</ui-menu-content>
+				</ui-menu>
 				<a
+					class="site-github"
 					href="https://github.com/crafter-research"
 					target="_blank"
 					rel="noreferrer"
-					>GitHub ↗</a
+					aria-label="GitHub"
+					title="GitHub"
 				>
+					<svg
+						aria-hidden="true"
+						focusable="false"
+						width="15"
+						height="15"
+						viewBox="0 0 24 24"
+						fill="currentColor"
+					>
+						<path
+							d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.523 2 12 2Z"
+						></path>
+					</svg>
+				</a>
 			</div>
-		</details>
-		<LanguagePicker />
-		<button
-			type="button"
-			class="agent-trigger"
-			data-agent-trigger
-			data-agent-hidden
-			title="Open the agent console"
-			aria-label="Open the agent console"
-		>
-			<span class="agent-dot" data-agent-dot aria-hidden="true"></span>
-			<span>Agent</span>
-		</button>
-		<ThemeSwitcher />
-	</nav>
+			<div class="site-mobile-actions"><MobileNav lang={lang} /></div>
+		</div>
+	</div>
 </header>
 
 <script>
-const menu = document.querySelector<HTMLDetailsElement>(".site-header-menu");
-menu?.querySelectorAll("a").forEach((link) => {
-	link.addEventListener("click", () => menu.removeAttribute("open"));
-});
-document.addEventListener("click", (event) => {
-	if (menu?.open && !menu.contains(event.target as Node))
-		menu.removeAttribute("open");
-});
-document.addEventListener("keydown", (event) => {
-	if (event.key === "Escape" && menu?.open) {
-		menu.removeAttribute("open");
-		menu.querySelector("summary")?.focus();
-	}
-});
+import {
+	isThemeMode,
+	readTheme,
+	THEME_EVENT,
+	type ThemeMode,
+} from "../lib/theme";
 
-const agentTrigger = document.querySelector<HTMLButtonElement>(
-	"[data-agent-trigger]",
-);
+const DESKTOP_NAV = window.matchMedia("(min-width: 900px)");
+const MOBILE_DRAWER = window.matchMedia("(max-width: 899px)");
 
-agentTrigger?.addEventListener("click", () => {
-	void import("../lib/agent-console").then((module) => {
-		module.openAgentConsole();
+const kbd = document.querySelector<HTMLElement>("[data-search-kbd]");
+if (kbd != null && !/mac|iphone|ipad|ipod/i.test(navigator.userAgent)) {
+	kbd.textContent = "Ctrl K";
+}
+
+const atlasSearch = () =>
+	document.querySelector<HTMLElement>("khipu-command-search");
+
+const openSiteCommand = () => {
+	void import("../lib/site-command").then((module) => {
+		module.openSiteCommand();
 	});
+};
+
+const openSearch = () => {
+	const atlas = atlasSearch();
+	if (atlas != null) {
+		atlas.setAttribute("open", "");
+		return;
+	}
+	openSiteCommand();
+};
+
+for (const trigger of document.querySelectorAll<HTMLElement>(
+	"[data-search-trigger]",
+)) {
+	trigger.addEventListener("click", openSearch);
+}
+
+document.addEventListener("keydown", (event) => {
+	if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") {
+		return;
+	}
+	if (atlasSearch() != null) return;
+	event.preventDefault();
+	openSiteCommand();
 });
+
+for (const trigger of document.querySelectorAll<HTMLElement>(
+	"[data-agent-trigger]:not([data-agent-defer])",
+)) {
+	trigger.addEventListener("click", () => {
+		void import("../lib/agent-console").then((module) => {
+			module.openAgentConsole();
+		});
+	});
+}
 
 const modelContext = (
-	document as Document & {
-		modelContext?: { registerTool?: unknown };
-	}
+	document as Document & { modelContext?: { registerTool?: unknown } }
 ).modelContext;
+
 if (typeof modelContext?.registerTool === "function") {
-	agentTrigger?.setAttribute("data-live", "true");
+	for (const trigger of document.querySelectorAll<HTMLElement>(
+		"[data-agent-trigger]",
+	)) {
+		trigger.dataset.live = "true";
+	}
+}
+
+const syncThemeIcon = (mode: ThemeMode) => {
+	for (const icon of document.querySelectorAll<HTMLElement>(
+		"[data-display-theme-icon]",
+	)) {
+		icon.classList.toggle(
+			"site-display-icon-off",
+			icon.dataset.displayThemeIcon !== mode,
+		);
+	}
+};
+
+syncThemeIcon(readTheme());
+
+document.addEventListener(THEME_EVENT, (event) => {
+	const mode = (event as CustomEvent<ThemeMode>).detail;
+	if (isThemeMode(mode)) syncThemeIcon(mode);
+});
+
+let navLoaded = false;
+const loadNav = () => {
+	if (navLoaded) return;
+	navLoaded = true;
+	void import("@ui-sdk/web/navigation-menu");
+	void import("@ui-sdk/web/menu");
+};
+
+if (DESKTOP_NAV.matches) {
+	loadNav();
+} else {
+	DESKTOP_NAV.addEventListener("change", (event) => {
+		if (event.matches) loadNav();
+	});
+}
+
+let drawerLoaded = false;
+const loadDrawer = () => {
+	if (drawerLoaded) return;
+	drawerLoaded = true;
+	void import("../lib/header-drawer").then((module) => {
+		module.initHeaderDrawer();
+	});
+};
+
+if (MOBILE_DRAWER.matches) {
+	loadDrawer();
+} else {
+	MOBILE_DRAWER.addEventListener("change", (event) => {
+		if (event.matches) loadDrawer();
+	});
 }
 </script>

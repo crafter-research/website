@@ -1,114 +1,125 @@
-<button
-	type="button"
-	class="theme-toggle"
-	data-theme-toggle
-	aria-label="Theme: system"
-	title="Theme: system"
->
-	<span class="theme-toggle-icon" data-theme-icon="system" aria-hidden="true">
-		<svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-			<rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.5"></rect>
-			<path d="M8 20h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+---
+import type { Lang } from "../i18n/ui";
+import { useTranslations } from "../i18n/utils";
+
+interface Props {
+	lang?: Lang;
+}
+
+const { lang = "en" } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<ui-menu-radio-group name="theme" class="site-theme-group">
+	<ui-menu-group-label>{t("nav.theme")}</ui-menu-group-label>
+	<ui-menu-radio-item value="system">
+		<ui-menu-item-indicator aria-hidden="true"></ui-menu-item-indicator>
+		<svg
+			aria-hidden="true"
+			focusable="false"
+			width="15"
+			height="15"
+			viewBox="0 0 24 24"
+			fill="none"
+		>
+			<rect
+				x="3"
+				y="4"
+				width="18"
+				height="12"
+				rx="2"
+				stroke="currentColor"
+				stroke-width="1.5"
+			></rect>
+			<path
+				d="M8 20h8"
+				stroke="currentColor"
+				stroke-width="1.5"
+				stroke-linecap="round"
+			></path>
 		</svg>
-	</span>
-	<span class="theme-toggle-icon hidden" data-theme-icon="light" aria-hidden="true">
-		<svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-			<circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.5"></circle>
+		<span>{t("nav.theme.system")}</span>
+	</ui-menu-radio-item>
+	<ui-menu-radio-item value="light">
+		<ui-menu-item-indicator aria-hidden="true"></ui-menu-item-indicator>
+		<svg
+			aria-hidden="true"
+			focusable="false"
+			width="15"
+			height="15"
+			viewBox="0 0 24 24"
+			fill="none"
+		>
+			<circle
+				cx="12"
+				cy="12"
+				r="4"
+				stroke="currentColor"
+				stroke-width="1.5"
+			></circle>
 			<path
 				d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
 				stroke="currentColor"
 				stroke-width="1.5"
-				stroke-linecap="round"></path>
+				stroke-linecap="round"
+			></path>
 		</svg>
-	</span>
-	<span class="theme-toggle-icon hidden" data-theme-icon="dark" aria-hidden="true">
-		<svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+		<span>{t("nav.theme.light")}</span>
+	</ui-menu-radio-item>
+	<ui-menu-radio-item value="dark">
+		<ui-menu-item-indicator aria-hidden="true"></ui-menu-item-indicator>
+		<svg
+			aria-hidden="true"
+			focusable="false"
+			width="15"
+			height="15"
+			viewBox="0 0 24 24"
+			fill="none"
+		>
 			<path
 				d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"
 				stroke="currentColor"
 				stroke-width="1.5"
 				stroke-linecap="round"
-				stroke-linejoin="round"></path>
+				stroke-linejoin="round"
+			></path>
 		</svg>
-	</span>
-</button>
+		<span>{t("nav.theme.dark")}</span>
+	</ui-menu-radio-item>
+</ui-menu-radio-group>
 
 <script>
-	const key = "cr-research-theme";
-	const modes = ["system", "light", "dark"] as const;
-	type ThemeMode = (typeof modes)[number];
+import {
+	applyTheme,
+	isThemeMode,
+	readTheme,
+	THEME_EVENT,
+	type ThemeMode,
+} from "../lib/theme";
 
-	const toggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
-	const icons = Array.from(
-		document.querySelectorAll<HTMLElement>("[data-theme-icon]"),
-	);
+type GroupElement = HTMLElement & { value?: string };
 
-	const updateThemePictures = (mode: ThemeMode) => {
-		for (const picture of document.querySelectorAll("[data-theme-picture]")) {
-			const source = picture.querySelector("source");
-			const img = picture.querySelector("img");
-			const dark = img?.getAttribute("data-dark-src");
-			const light = img?.getAttribute("data-light-src");
+const group = document.querySelector<GroupElement>(
+	"ui-menu-radio-group[name='theme']",
+);
 
-			if (!source || !img || !dark || !light) {
-				continue;
-			}
+const sync = (mode: ThemeMode) => {
+	if (group != null) group.value = mode;
+};
 
-			source.srcset = dark;
-			source.media =
-				mode === "dark"
-					? "all"
-					: mode === "light"
-						? "not all"
-						: "(prefers-color-scheme: dark)";
-			img.src = mode === "dark" ? dark : light;
-		}
-	};
+if (group != null) {
+	void customElements
+		.whenDefined("ui-menu-radio-group")
+		.then(() => sync(readTheme()));
 
-	const normalizeMode = (value: string | null): ThemeMode => {
-		if (value === "light" || value === "dark") return value;
-		return "system";
-	};
-
-	const updateToggleUi = (mode: ThemeMode) => {
-		if (!toggle) return;
-
-		const label = `Theme: ${mode}`;
-		toggle.setAttribute("aria-label", label);
-		toggle.title = label;
-		toggle.dataset.themeMode = mode;
-
-		for (const icon of icons) {
-			icon.classList.toggle("hidden", icon.dataset.themeIcon !== mode);
-		}
-	};
-
-	const applyTheme = (value: string | null) => {
-		const mode = normalizeMode(value);
-
-		if (mode === "system") {
-			document.documentElement.removeAttribute("data-theme");
-			localStorage.removeItem(key);
-		} else {
-			document.documentElement.dataset.theme = mode;
-			localStorage.setItem(key, mode);
-		}
-
-		updateToggleUi(mode);
-		updateThemePictures(mode);
-	};
-
-	const nextMode = (mode: ThemeMode): ThemeMode => {
-		const index = modes.indexOf(mode);
-		return modes[(index + 1) % modes.length] ?? "system";
-	};
-
-	applyTheme(localStorage.getItem(key));
-	document.addEventListener("DOMContentLoaded", () => applyTheme(localStorage.getItem(key)));
-	window.setTimeout(() => applyTheme(localStorage.getItem(key)), 0);
-
-	toggle?.addEventListener("click", () => {
-		const current = normalizeMode(toggle.dataset.themeMode ?? localStorage.getItem(key));
-		applyTheme(nextMode(current));
+	group.addEventListener("valuechange", (event) => {
+		const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+		if (isThemeMode(value)) applyTheme(value);
 	});
+
+	document.addEventListener(THEME_EVENT, (event) => {
+		const mode = (event as CustomEvent<ThemeMode>).detail;
+		if (isThemeMode(mode)) sync(mode);
+	});
+}
 </script>

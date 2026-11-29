@@ -1,6 +1,6 @@
 ---
-import type { Lang } from "../i18n/ui";
-import { useTranslatedPath, useTranslations } from "../i18n/utils";
+import { matchSurface, normalizeRoute } from "../data/instruments";
+import { type Lang, useTranslatedPath, useTranslations } from "../i18n/utils";
 
 interface Props {
 	lang: Lang;
@@ -9,8 +9,53 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 const tp = useTranslatedPath(lang);
+const route = normalizeRoute(Astro.url.pathname);
+const surface = matchSurface(route);
+const specimen = /^\/khipu\/(KH\d{4})$/.exec(route)?.[1] ?? null;
+const subpage =
+	route === "/khipu/audit"
+		? { label: t("nav.khipu.audit"), href: "/khipu/audit" }
+		: route === "/khipu/compare"
+			? { label: t("nav.khipu.compare"), href: "/khipu/compare" }
+			: null;
 ---
 
-<a href={tp("/")} class="site-header-brand" aria-label={t("site.title")}>
-	<span class="brand-glyph" aria-hidden="true"></span>
-</a>
+<div class="site-brand">
+	<a href={tp("/")} class="site-header-brand" aria-label={t("site.title")}>
+		<span class="brand-glyph" aria-hidden="true"></span>
+		<span class="site-wordmark" aria-hidden="true">crafter research</span>
+	</a>
+	{surface != null && (
+			<span class="site-crumb">
+				<span class="site-crumb-sep" aria-hidden="true">
+					/
+				</span>
+				<a
+					href={surface.href}
+					aria-current={route === surface.href ? "page" : undefined}
+				>
+					{surface.label}
+				</a>
+				{subpage != null && (
+					<>
+						<span class="site-crumb-sep" aria-hidden="true">
+							/
+						</span>
+						<a href={subpage.href} aria-current="page">
+							{subpage.label}
+						</a>
+					</>
+				)}
+				{specimen != null && (
+					<>
+						<span class="site-crumb-sep" aria-hidden="true">
+							/
+						</span>
+						<span class="site-crumb-now" aria-current="page">
+							{specimen}
+						</span>
+					</>
+				)}
+			</span>
+		)}
+</div>

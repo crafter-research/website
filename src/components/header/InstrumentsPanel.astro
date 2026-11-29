@@ -1,0 +1,113 @@
+---
+import {
+	INSTRUMENT_SLOTS,
+	instrumentsFor,
+	KHIPU_COUNT,
+	normalizeRoute,
+} from "../../data/instruments";
+import {
+	type Lang,
+	useTranslatedPath,
+	useTranslations,
+} from "../../i18n/utils";
+
+interface Props {
+	lang: Lang;
+	variant?: "menu" | "drawer";
+}
+
+const { lang, variant = "menu" } = Astro.props;
+const t = useTranslations(lang);
+const tp = useTranslatedPath(lang);
+const instruments = instrumentsFor(lang);
+const route = normalizeRoute(Astro.url.pathname);
+const atCatalog = route === "/khipu";
+const atSpecimen = /^\/khipu\/KH\d{4}$/.test(route);
+const total = Math.min(instruments.length, INSTRUMENT_SLOTS) + 1;
+const summary = t("nav.khipu.summary").replace("{n}", String(KHIPU_COUNT));
+const maturityLabel = (maturity: string) =>
+	maturity === "maintained"
+		? t("nav.maturity.maintained")
+		: t("nav.maturity.published");
+---
+
+<div class="inst-panel" data-variant={variant}>
+	<div class="inst-hosted">
+		<p class="inst-heading">{t("nav.instruments.hosted")}</p>
+		<a
+			href="/khipu"
+			class="inst-hosted-card"
+			aria-current={atCatalog ? "page" : undefined}
+		>
+			<span class="inst-hosted-title">Khipu Atlas</span>
+			<span class="inst-hosted-meta">{summary}</span>
+		</a>
+		<ul class="inst-sub">
+			<li>
+				<a
+					href="/khipu"
+					aria-current={atCatalog ? "page" : undefined}
+					data-active={atSpecimen ? "" : undefined}
+				>
+					{t("nav.khipu.catalog")}
+				</a>
+			</li>
+			<li>
+				<a
+					href="/khipu/audit"
+					aria-current={route === "/khipu/audit" ? "page" : undefined}
+				>
+					{t("nav.khipu.audit")}
+				</a>
+			</li>
+			<li>
+				<a
+					href="/khipu/compare"
+					aria-current={route === "/khipu/compare" ? "page" : undefined}
+				>
+					{t("nav.khipu.compare")}
+				</a>
+			</li>
+		</ul>
+	</div>
+	<div class="inst-systems">
+		<p class="inst-heading">{t("nav.instruments.systems")}</p>
+		<ul class="inst-list">
+			{instruments.map((item) => (
+					<li>
+						<a
+							class="inst-item"
+							href={item.href}
+							target={item.external ? "_blank" : undefined}
+							rel={item.external ? "noreferrer" : undefined}
+						>
+							<span class="inst-item-top">
+								<span class="inst-name">{item.name}</span>
+								{item.external && (
+									<span class="inst-arrow" aria-hidden="true">
+										↗
+									</span>
+								)}
+								<span class="inst-dot" data-maturity={item.maturity} aria-hidden="true" />
+								<span class="site-sr">{maturityLabel(item.maturity)}</span>
+							</span>
+							<span class="inst-summary" lang={item.summaryLang}>
+								{item.summary}
+							</span>
+							<span class="inst-tags">
+								{item.artifacts.map((artifact) => (
+									<span class="inst-tag">{artifact}</span>
+								))}
+							</span>
+						</a>
+					</li>
+				))}
+			<li>
+				<a class="inst-all" href={`${tp("/")}#work`}>
+					<span>{t("nav.instruments.all")} ({total})</span>
+					<span class="inst-arrow" aria-hidden="true"> → </span>
+				</a>
+			</li>
+		</ul>
+	</div>
+</div>
