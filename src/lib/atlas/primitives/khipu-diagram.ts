@@ -7,8 +7,8 @@ import {
 	nearestInDirection,
 	prepareAnnouncements,
 } from "@ui-sdk/core";
-import { type DiagramHandle, mountDiagram } from "../canvas";
-import { fetchKhipu, fetchLinks, fetchMeta } from "../data";
+import { type DiagramHandle, engineFor, mountDiagram } from "../canvas";
+import { fetchKhipu, fetchLinks, fetchMeta, type KhipuRecord } from "../data";
 import {
 	type CordGeom,
 	type DiagramMode,
@@ -51,6 +51,7 @@ interface DiagramState {
 	mode: DiagramMode;
 	overlays: string;
 	selected: string | null;
+	hovered: string | null;
 	status: "idle" | "loading" | "ready" | "error";
 	message: string;
 	cords: number;
@@ -148,6 +149,7 @@ export const khipuDiagram = definePrimitive({
 			typeof options.selected === "string" && options.selected !== ""
 				? options.selected
 				: null,
+		hovered: null,
 		status: "idle",
 		message: "No khipu loaded",
 		cords: 0,
@@ -181,10 +183,23 @@ export const khipuDiagram = definePrimitive({
 		let inspectorEl: HTMLElement | null = null;
 		let statusEl: HTMLElement | null = null;
 		let loadedId = "";
+		let worldEl: HTMLElement | null = null;
 		let palette: Record<string, string> = {};
 		let record: KhipuSource | null = null;
 		let links: LinkSource[] = [];
-		let pendingLoad: Promise<boolean> | null = null;
+		let loadSeq = 0;
+		const recordCache = new Map<
+			string,
+			{
+				record: KhipuRecord;
+				links: LinkSource[];
+				palette: Record<string, string>;
+			}
+		>();
+		const modelCache = new Map<
+			string,
+			{ model: DiagramModel; data: OverlayData }
+		>();
 
 		const viewport = createViewport(context, {
 			key: "viewport",
@@ -201,7 +216,7 @@ export const khipuDiagram = definePrimitive({
 		const state = () => context.store.get();
 
 		const setText = (el: HTMLElement | null, value: string) => {
-			if (el) el.textContent = value;
+			if (el && el.textContent !== value) el.textContent = value;
 		};
 
 		const knotsOf = (cid: string): number =>
@@ -215,11 +230,24 @@ export const khipuDiagram = definePrimitive({
 
 		const renderInspector = () => {
 			const current = state();
-			const geom =
+			const pinned =
 				current.selected != null && model != null
 					? (model.byCid.get(current.selected) ?? null)
 					: null;
-			setText(inspectorEl, describe(geom));
+			const hovered =
+				current.hovered != null && model != null
+					? (model.byCid.get(current.hovered) ?? null)
+					: null;
+			if (pinned != null) {
+				setText(inspectorEl, describe(pinned));
+			} else if (hovered != null) {
+				setText(inspectorEl, `Hover · ${describe(hovered)} (click to pin)`);
+			} else {
+				setText(
+					inspectorEl,
+					"Hover or click any cord, drag to pan, scroll to zoom, or use arrow keys.",
+				);
+			}
 			setText(statusEl, current.message);
 		};
 
@@ -229,20 +257,76 @@ export const khipuDiagram = definePrimitive({
 			if (engine == null) return;
 			engine.setOverlays(overlaysState());
 			engine.setSelected(state().selected);
+			engine.setHovered(state().hovered);
 			engine.setViewport(state().viewport);
 		};
 
-		const rebuild = (nextMode: DiagramMode) => {
-			if (record == null) return;
-			model = layoutKhipu(record, palette, nextMode);
-			overlaysData = buildOverlayData(record, links, model);
-			engine?.setAuxiliary({
-				diffByCid: overlaysData.diffByCid,
-				linkByCid: overlaysData.linkByCid,
-				spacings: overlaysData.spacings,
+		const mountEngine = (nextModel: DiagramModel): void => {
+			if (worldEl == null) return;
+			engine?.destroy();
+			engine = mountDiagram(worldEl, nextModel, {
+				overlays: overlaysState(),
+				selected: state().selected,
+				compact: context.options().compact === true,
+				onSelect: (cid) => {
+					select(cid, "pointer");
+				},
+				onHover: (cid) => {
+					if (state().hovered === cid) return;
+					change("hovered", cid, { reason: "hover" });
+					renderInspector();
+				},
+				onViewportChange: (viewport) => {
+					const current = state().viewport;
+					if (
+						Math.abs(current.x - viewport.x) < 0.5 &&
+						Math.abs(current.y - viewport.y) < 0.5 &&
+						Math.abs(current.zoom - viewport.zoom) < 1e-4
+					) {
+						return;
+					}
+					change("viewport", viewport, { reason: "drag" });
+				},
 			});
-			engine?.setModel(model);
-			engine?.setSelected(state().selected);
+			lastApplied = null;
+			engine.setAuxiliary({
+				diffByCid: overlaysData?.diffByCid,
+				linkByCid: overlaysData?.linkByCid,
+				spacings: overlaysData?.spacings,
+			});
+			applyEngine();
+		};
+
+		const rebuild = (nextMode: DiagramMode): void => {
+			if (record == null) return;
+			const key = `${record.id}:${nextMode}`;
+			const cached = modelCache.get(key);
+			if (cached != null) {
+				model = cached.model;
+				overlaysData = cached.data;
+			} else {
+				const nextModel = layoutKhipu(record, palette, nextMode);
+				const nextData = buildOverlayData(record, links, nextModel);
+				modelCache.delete(key);
+				modelCache.set(key, { model: nextModel, data: nextData });
+				if (modelCache.size > 12) {
+					const oldest = modelCache.keys().next().value;
+					if (oldest != null) modelCache.delete(oldest);
+				}
+				model = nextModel;
+				overlaysData = nextData;
+			}
+			if (engine != null && engine.engine !== engineFor(model)) {
+				mountEngine(model);
+			} else {
+				engine?.setAuxiliary({
+					diffByCid: overlaysData.diffByCid,
+					linkByCid: overlaysData.linkByCid,
+					spacings: overlaysData.spacings,
+				});
+				engine?.setModel(model);
+				engine?.setSelected(state().selected);
+			}
 			const fitted = engine?.fit();
 			if (fitted) change("viewport", fitted, { reason: "fit" });
 			change("cords", model.cords.length, { reason: "load" });
@@ -250,9 +334,30 @@ export const khipuDiagram = definePrimitive({
 			renderInspector();
 		};
 
+		const applyRecord = (
+			nextRecord: KhipuRecord,
+			scopedLinks: LinkSource[],
+			nextPalette: Record<string, string>,
+		): void => {
+			palette = nextPalette;
+			record = nextRecord;
+			links = scopedLinks;
+			loadedId = nextRecord.id;
+			const nextMode = defaultMode(nextRecord);
+			change("mode", nextMode, { reason: "load" });
+			rebuild(nextMode);
+			change("status", "ready", { reason: "load" });
+			notify(
+				`${nextRecord.id}: ${model?.cords.length ?? 0} cords, ${model?.knots.length ?? 0} knots.`,
+			);
+			announce(`${nextRecord.id} loaded. ${model?.cords.length ?? 0} cords.`);
+			renderInspector();
+		};
+
 		const load = (rawId: string): Promise<boolean> => {
 			const id = rawId.trim();
 			if (!KHIPU_ID.test(id)) {
+				loadSeq += 1;
 				loadedId = "";
 				record = null;
 				model = null;
@@ -263,35 +368,40 @@ export const khipuDiagram = definePrimitive({
 				return Promise.resolve(false);
 			}
 			if (id === loadedId && model != null) return Promise.resolve(true);
-			if (pendingLoad != null) return pendingLoad;
+			loadSeq += 1;
+			const seq = loadSeq;
+			const cached = recordCache.get(id);
+			if (cached != null) {
+				applyRecord(cached.record, cached.links, cached.palette);
+				return Promise.resolve(true);
+			}
 			change("status", "loading", { reason: "load", id });
 			notify(`Loading ${id}.`);
-			pendingLoad = (async () => {
+			return (async () => {
 				try {
 					const [meta, nextRecord, allLinks] = await Promise.all([
 						fetchMeta(),
 						fetchKhipu(id),
 						fetchLinks(),
 					]);
-					palette = meta?.palette ?? {};
-					record = nextRecord;
-					links = allLinks.filter(
+					if (seq !== loadSeq) return false;
+					const nextPalette = meta?.palette ?? {};
+					const scoped = allLinks.filter(
 						(link) => link.a === nextRecord.id || link.b === nextRecord.id,
 					);
-					loadedId = nextRecord.id;
-					const nextMode = defaultMode(nextRecord);
-					change("mode", nextMode, { reason: "load" });
-					rebuild(nextMode);
-					change("status", "ready", { reason: "load" });
-					notify(
-						`${nextRecord.id}: ${model?.cords.length ?? 0} cords, ${model?.knots.length ?? 0} knots.`,
-					);
-					announce(
-						`${nextRecord.id} loaded. ${model?.cords.length ?? 0} cords.`,
-					);
-					renderInspector();
+					recordCache.set(nextRecord.id, {
+						record: nextRecord,
+						links: scoped,
+						palette: nextPalette,
+					});
+					if (recordCache.size > 12) {
+						const oldest = recordCache.keys().next().value;
+						if (oldest != null) recordCache.delete(oldest);
+					}
+					applyRecord(nextRecord, scoped, nextPalette);
 					return true;
 				} catch (error) {
+					if (seq !== loadSeq) return false;
 					change("status", "error", { reason: "load" });
 					notify(
 						error instanceof Error
@@ -300,11 +410,8 @@ export const khipuDiagram = definePrimitive({
 					);
 					renderInspector();
 					return false;
-				} finally {
-					pendingLoad = null;
 				}
 			})();
-			return pendingLoad;
 		};
 
 		const revealCord = (cid: string) => {
@@ -588,12 +695,40 @@ export const khipuDiagram = definePrimitive({
 			if (id !== "" && id !== loadedId) void load(id);
 		});
 
+		let lastApplied: {
+			overlays: string;
+			selected: string | null;
+			hovered: string | null;
+			viewport: DiagramState["viewport"];
+		} | null = null;
+
 		context.store.subscribe(() => {
 			const current = context.store.get();
 			if (engine != null) {
-				engine.setOverlays(overlayStateFrom(overlayList(current.overlays)));
-				engine.setSelected(current.selected);
-				engine.setViewport(current.viewport);
+				const previous = lastApplied;
+				if (previous == null || previous.overlays !== current.overlays) {
+					engine.setOverlays(overlayStateFrom(overlayList(current.overlays)));
+				}
+				if (previous == null || previous.selected !== current.selected) {
+					engine.setSelected(current.selected);
+				}
+				if (previous == null || previous.hovered !== current.hovered) {
+					engine.setHovered(current.hovered);
+				}
+				if (
+					previous == null ||
+					previous.viewport.x !== current.viewport.x ||
+					previous.viewport.y !== current.viewport.y ||
+					previous.viewport.zoom !== current.viewport.zoom
+				) {
+					engine.setViewport(current.viewport);
+				}
+				lastApplied = {
+					overlays: current.overlays,
+					selected: current.selected,
+					hovered: current.hovered,
+					viewport: current.viewport,
+				};
 			}
 			renderInspector();
 		});
@@ -610,25 +745,14 @@ export const khipuDiagram = definePrimitive({
 			},
 			// #region-methods
 			attachWorld: (el: HTMLElement) => {
-				engine?.destroy();
-				engine = mountDiagram(el, model ?? emptyModel(), {
-					overlays: overlaysState(),
-					selected: state().selected,
-					compact: context.options().compact === true,
-					onSelect: (cid) => {
-						select(cid, "pointer");
-					},
-				});
-				engine.setAuxiliary({
-					diffByCid: overlaysData?.diffByCid,
-					linkByCid: overlaysData?.linkByCid,
-					spacings: overlaysData?.spacings,
-				});
-				applyEngine();
-				engine.fit();
+				worldEl = el;
+				mountEngine(model ?? emptyModel());
+				engine?.fit();
 				return () => {
 					engine?.destroy();
 					engine = null;
+					worldEl = null;
+					lastApplied = null;
 				};
 			},
 			attachInspector: (el: HTMLElement) => {
@@ -710,15 +834,14 @@ export const khipuDiagram = definePrimitive({
 					height: "100%",
 					overflow: "hidden",
 					"touch-action": "none",
+					"user-select": "none",
+					"-webkit-user-select": "none",
 					cursor: "grab",
 				}),
 			}),
 			on: {
 				wheel: (event, { api }) => {
 					api.viewport.wheel(event);
-				},
-				pointerdown: (event, { el, api }) => {
-					if (event.target === el) api.viewport.pointerdown(event);
 				},
 			},
 		}),

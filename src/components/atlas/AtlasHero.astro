@@ -125,19 +125,16 @@ const fmt = (value: number) => value.toLocaleString("en-US");
 </header>
 
 <script>
-import { runAtlasAction } from "./agent-bridge";
+import { fetchKhipu } from "../../lib/atlas/data";
+import type { KhipuDiagramElement } from "../../types/atlas-elements";
 
 const plate = document.querySelector<HTMLElement>("[data-hero-plate]");
-const diagram = plate?.querySelector<HTMLElement>("khipu-diagram");
+const diagram = plate?.querySelector<KhipuDiagramElement>("khipu-diagram");
 const control = plate?.querySelector<HTMLElement>("ui-segmented-control");
 const label = plate?.querySelector<HTMLElement>("[data-specimen-label]");
 const caption = plate?.querySelector<HTMLElement>("[data-specimen-caption]");
 const link = plate?.querySelector<HTMLAnchorElement>("[data-specimen-link]");
 const stat = plate?.querySelector<HTMLElement>("[data-specimen-stat]");
-
-const schematic = () => {
-	void runAtlasAction("khipu-diagram", "setMode", ["schematic"]);
-};
 
 const syncLabel = (id: string, mode: string) => {
 	if (label) label.textContent = `${id} · ${mode}`;
@@ -150,15 +147,11 @@ diagram?.addEventListener("modechange", (event) => {
 	}
 });
 
-diagram?.addEventListener("statuschange", (event) => {
-	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
-	if (value === "ready") schematic();
-});
-
 control?.addEventListener("valuechange", (event) => {
 	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
 	if (typeof value !== "string" || value === "") return;
 	diagram?.setAttribute("khipu", value);
+	void diagram?.api?.load(value);
 	const item = control.querySelector<HTMLElement>(
 		`ui-segmented-control-item[value="${value}"]`,
 	);
@@ -170,6 +163,22 @@ control?.addEventListener("valuechange", (event) => {
 	if (stat) {
 		stat.textContent = `${value} · ${total.toLocaleString("en-US")} cords`;
 	}
-	schematic();
 });
+
+const prefetch = () => {
+	const items = control?.querySelectorAll<HTMLElement>(
+		"ui-segmented-control-item[value]",
+	);
+	if (!items) return;
+	for (const item of items) {
+		const id = item.getAttribute("value");
+		if (id) void fetchKhipu(id).catch(() => {});
+	}
+};
+
+if (typeof window.requestIdleCallback === "function") {
+	window.requestIdleCallback(prefetch, { timeout: 1500 });
+} else {
+	globalThis.setTimeout(prefetch, 600);
+}
 </script>
