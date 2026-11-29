@@ -5280,15 +5280,24 @@ body {
 
 /* Detail page */
 .atl-detail {
+	align-items: start;
 	display: grid;
 	gap: clamp(1.4rem, 2.6vw, 2.4rem);
 	grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
 }
 
 .atl-stack {
+	align-content: start;
 	display: grid;
 	gap: 0.9rem;
 	min-width: 0;
+}
+
+@media (min-width: 1101px) {
+	.atl-detail > aside.atl-stack {
+		position: sticky;
+		top: calc(var(--header-height) + 1.25rem);
+	}
 }
 
 .atl-panel {
@@ -5536,6 +5545,20 @@ body {
 
 .atl-disclosure[open] summary::before {
 	content: "▾ ";
+}
+
+.atl-disclosure .atl-bleed-scroll {
+	border: 1px solid var(--atl-hair);
+	margin-top: 0.45rem;
+	max-height: 24rem;
+	overflow: auto;
+}
+
+.atl-disclosure .atl-table-plain thead th {
+	background: var(--atl-panel);
+	position: sticky;
+	top: 0;
+	z-index: 1;
 }
 
 .atl-photo {

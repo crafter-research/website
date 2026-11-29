@@ -65,20 +65,25 @@ type DialogElement = HTMLElement & { open?: boolean };
 
 let khipuCache: CommandItem[] | null = null;
 
-function khipuItems(): Promise<CommandItem[]> {
-	if (khipuCache != null) return Promise.resolve(khipuCache);
-	return fetchIndex().then((index) => {
-		khipuCache = index.map((entry) => ({
+async function khipuItems(): Promise<CommandItem[]> {
+	if (khipuCache != null) return khipuCache;
+	const index = await fetchIndex();
+	khipuCache = index.map((entry) => {
+		const place =
+			entry.prov && entry.prov.toLowerCase() !== "unknown"
+				? entry.prov
+				: entry.museum || entry.prov || "unrecorded";
+		return {
 			value: `khipu:${entry.id}`,
-			label: `${entry.id} · ${entry.inv || "no inv"} · ${entry.names || entry.prov || "unknown"}`,
+			label: `${entry.id} · ${entry.inv || "no inv"} · ${entry.names || place}`,
 			keywords: [
 				entry.prov ?? "",
 				entry.museum ?? "",
 				entry.prefix ?? "",
 			].filter(Boolean),
-		}));
-		return khipuCache;
+		};
 	});
+	return khipuCache;
 }
 
 function rank(items: readonly CommandItem[], query: string): CommandItem[] {
