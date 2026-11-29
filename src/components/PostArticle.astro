@@ -30,7 +30,39 @@ const { Content } = await render(entry as CollectionEntry<ContentType>);
 const showProject = type === "research" && "project" in d;
 const tags = "tags" in d ? d.tags : [];
 const abstractText = ("abstract" in d && d.abstract) || d.description;
-const abstractParagraphs = abstractText.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const abstractParagraphs = abstractText
+	.split(/\n\s*\n/)
+	.map((p) => p.trim())
+	.filter(Boolean);
+
+type InlinePart =
+	| { kind: "text"; text: string }
+	| { kind: "link"; text: string; href: string; external: boolean };
+
+function parseAbstractInline(paragraph: string): InlinePart[] {
+	const parts: InlinePart[] = [];
+	const re = /\[([^\]]+)\]\(([^)]+)\)/g;
+	let cursor = 0;
+	for (let m = re.exec(paragraph); m != null; m = re.exec(paragraph)) {
+		const href = m[2].trim();
+		const safe = href.startsWith("/") || href.startsWith("https://");
+		if (!safe) continue;
+		if (m.index > cursor) {
+			parts.push({ kind: "text", text: paragraph.slice(cursor, m.index) });
+		}
+		parts.push({
+			kind: "link",
+			text: m[1],
+			href,
+			external: href.startsWith("https://"),
+		});
+		cursor = m.index + m[0].length;
+	}
+	if (cursor < paragraph.length) {
+		parts.push({ kind: "text", text: paragraph.slice(cursor) });
+	}
+	return parts;
+}
 ---
 
 <main class="research-entry mx-auto w-full max-w-2xl px-(--layout-padding) pt-12 pb-12 sm:pt-20">
@@ -55,7 +87,21 @@ const abstractParagraphs = abstractText.split(/\n\s*\n/).map((p) => p.trim()).fi
 			</h2>
 			<div class="article-abstract-body">
 				{abstractParagraphs.map((paragraph) => (
-					<p>{paragraph}</p>
+					<p>
+						{parseAbstractInline(paragraph).map((part) =>
+							part.kind === "link" ? (
+								<a
+									href={part.href}
+									target={part.external ? "_blank" : undefined}
+									rel={part.external ? "noreferrer" : undefined}
+								>
+									{part.text}
+								</a>
+							) : (
+								part.text
+							),
+						)}
+					</p>
 				))}
 			</div>
 		</section>
@@ -107,3 +153,12 @@ const abstractParagraphs = abstractText.split(/\n\s*\n/).map((p) => p.trim()).fi
 		<a href={tp(`/${type}`)} class="article-back">← {t("article.backToLog")}</a>
 	</footer>
 </main>
+
+<script>
+const prose = document.querySelector<HTMLElement>(".research-prose");
+if (prose && /\bKH\d{4}\b/.test(prose.textContent ?? "")) {
+	void import("../lib/khipu-ref-preview").then((m) =>
+		m.initKhipuRefPreviews(prose),
+	);
+}
+</script>
