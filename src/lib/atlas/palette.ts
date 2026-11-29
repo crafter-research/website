@@ -91,8 +91,8 @@ function cssVar(name: string, fallback: string): string {
 }
 
 const DARK = {
-	bg: "#07100d",
-	panel: "rgba(15,28,23,0.7)",
+	bg: "#040a08",
+	panel: "rgba(8,17,14,0.76)",
 	text: "#eef4ec",
 	muted: "#8da093",
 	hair: "rgba(207,231,210,0.18)",
@@ -105,8 +105,8 @@ const DARK = {
 };
 
 const LIGHT = {
-	bg: "#f6fbf8",
-	panel: "rgba(255,255,255,0.82)",
+	bg: "#fafdfb",
+	panel: "rgba(255,255,255,0.86)",
 	text: "#07100d",
 	muted: "#617369",
 	hair: "rgba(23,63,49,0.16)",
