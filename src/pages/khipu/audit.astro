@@ -1,0 +1,78 @@
+---
+import { readFileSync } from "node:fs";
+import CommandSearch from "../../components/atlas/CommandSearch.astro";
+import Layout from "../../layouts/Layout.astro";
+import { parseIndexJson } from "../../lib/atlas/data";
+import { corpusStats, normalizeEntries } from "../../lib/atlas/filters";
+
+const dataDir = new URL("../../../public/atlas/data/", import.meta.url);
+function read<T>(file: string): T {
+	return JSON.parse(readFileSync(new URL(file, dataDir), "utf8")) as T;
+}
+
+const entries = normalizeEntries(parseIndexJson(read<unknown>("index.json")));
+const stats = corpusStats(entries);
+const linkPayload = read<{ links?: unknown[] }>("links.json");
+const linkCount = Array.isArray(linkPayload.links)
+	? linkPayload.links.length
+	: stats.links;
+
+const num = (value: number) => value.toLocaleString("en-US");
+---
+
+<Layout
+	title="Audit · Khipu Atlas"
+	description="Every source discrepancy, data quality flag and cross-khipu link in the open khipu corpus, as a dense table you can filter."
+	lang="en"
+	ogImage="/og/home-en.png"
+>
+	<main class="atl-shell">
+		<header>
+			<p class="atl-kicker">
+				<span class="atl-kicker-mark">Khipu Atlas</span>
+				<span>· Audit</span>
+			</p>
+			<h1 class="atl-page-title">The whole corpus, audited.</h1>
+			<p class="atl-lede">
+				{num(stats.discrepancies)}
+				source discrepancies,
+				{num(
+					entries.reduce((total, entry) => total + entry.flags, 0),
+				)}
+				quality flags and {num(linkCount)} recorded links. Filter by khipu or
+				read the rows straight through; nothing is averaged away.
+			</p>
+		</header>
+
+		<section class="atl-section" aria-label="Audit tables">
+			<div class="atl-bleed-scroll">
+				<khipu-audit aria-label="Corpus audit"></khipu-audit>
+			</div>
+			<p class="atl-note">
+				<span class="atl-note-mark" aria-hidden="true"></span>
+				<span>
+					Rows are transcribed from the open khipu databases. A discrepancy
+					means two sources disagree, not that either is wrong.
+				</span>
+			</p>
+		</section>
+	</main>
+	<CommandSearch />
+</Layout>
+
+<script>
+import { runAtlasAction } from "../../components/atlas/agent-bridge";
+import "../../lib/atlas/primitives";
+
+const params = new URLSearchParams(window.location.search);
+const khipu = params.get("khipu");
+const type = params.get("type");
+
+if (khipu != null && /^KH\d{4}$/.test(khipu)) {
+	void runAtlasAction("khipu-audit", "setKhipu", [khipu]);
+}
+
+if (type === "disc" || type === "flags" || type === "links") {
+	void runAtlasAction("khipu-audit", "setType", [type]);
+}
+</script>

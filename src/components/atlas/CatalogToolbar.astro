@@ -1,0 +1,132 @@
+---
+interface FacetValue {
+	value: string;
+	label: string;
+	count: number;
+}
+
+interface Facet {
+	id: string;
+	label: string;
+	values: FacetValue[];
+}
+
+interface Props {
+	facets: Facet[];
+	total: number;
+}
+
+const { facets, total } = Astro.props;
+
+const flags = [
+	["photo", "Photo"],
+	["disc", "Discrepancies"],
+	["links", "Links"],
+	["top", "Top cords"],
+] as const;
+
+const sorts = [
+	["id", "Khipu id"],
+	["n", "Most cords"],
+	["disc", "Most discrepancies"],
+	["links", "Most links"],
+	["names", "Name"],
+] as const;
+
+const fmt = (value: number) => value.toLocaleString("en-US");
+const slug = (value: string) =>
+	value
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/(^-|-$)/g, "");
+---
+
+<div class="atl-toolbar" data-catalog-toolbar data-total={total}>
+	<div class="atl-toolbar-row">
+		<div class="atl-search">
+			<ui-input>
+				<input
+					type="search"
+					placeholder="Search id, investigator number, name, museum"
+					aria-label="Search the catalog"
+					data-catalog-search
+				>
+			</ui-input>
+		</div>
+		<span class="atl-hint"><kbd>/</kbd> search</span>
+		<span class="atl-spacer"></span>
+		<ui-select aria-label="Sort the catalog" data-catalog-sort>
+			<ui-select-label class="atl-select-label">Sort</ui-select-label>
+			<ui-select-trigger>
+				<button type="button"><ui-select-value></ui-select-value></button>
+			</ui-select-trigger>
+			<ui-select-content>
+				{sorts.map(([value, labelText]) => (
+						<ui-select-item value={value}>{labelText}</ui-select-item>
+					))}
+			</ui-select-content>
+		</ui-select>
+		<ui-segmented-control
+			aria-label="Catalog view"
+			default-value="table"
+			data-catalog-view
+		>
+			<ui-segmented-control-item value="table"
+				>Dense table</ui-segmented-control-item
+			>
+			<ui-segmented-control-item value="grid">Grid</ui-segmented-control-item>
+		</ui-segmented-control>
+	</div>
+
+	<div class="atl-toolbar-row">
+		{facets.map((facet) => (
+				<ui-popover data-catalog-facet={facet.id}>
+					<ui-popover-trigger>
+						<button
+							type="button"
+							class="atl-facet-trigger"
+							data-facet-trigger={facet.id}
+						>
+							{facet.label}
+							<span data-facet-count={facet.id}></span>
+						</button>
+					</ui-popover-trigger>
+					<ui-popover-content>
+						<ui-popover-title>{facet.label}</ui-popover-title>
+						<div class="atl-pop-list">
+							{facet.values.map((entry) => (
+								<label
+									class="atl-pop-row"
+									for={`facet-${facet.id}-${slug(entry.value)}`}
+								>
+									<ui-checkbox
+										id={`facet-${facet.id}-${slug(entry.value)}`}
+										data-facet={facet.id}
+										data-value={entry.value}
+									>
+										<ui-checkbox-indicator
+											><span aria-hidden="true">✓</span></ui-checkbox-indicator
+										>
+									</ui-checkbox>
+									<span class="atl-pop-label">{entry.label}</span>
+									<span class="atl-num">{fmt(entry.count)}</span>
+								</label>
+							))}
+						</div>
+					</ui-popover-content>
+				</ui-popover>
+			))}
+		{flags.map(([value, labelText]) => (
+				<ui-toggle data-catalog-flag={value}>
+					<button type="button">{labelText}</button>
+				</ui-toggle>
+			))}
+		<span class="atl-spacer"></span>
+		<button type="button" class="atl-reset" data-catalog-reset>Reset</button>
+	</div>
+
+	<div class="atl-toolbar-row" data-chips-row hidden>
+		<span class="atl-hint">Filters</span>
+		<div class="atl-chips" data-catalog-chips></div>
+	</div>
+</div>

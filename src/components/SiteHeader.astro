@@ -26,7 +26,7 @@ const tp = useTranslatedPath(lang);
 			<a href={tp("/research")} class="nav-link nav-link-primary"
 				>{t("research.title")}</a
 			>
-			<a href="/atlas" class="nav-link nav-link-primary">Atlas</a>
+			<a href="/khipu" class="nav-link nav-link-primary">Khipu</a>
 			<a href={tp("/support")} class="nav-link nav-link-primary"
 				>{t("support.title")}</a
 			>
@@ -72,7 +72,7 @@ const tp = useTranslatedPath(lang);
 			<div class="site-header-menu-panel">
 				<a href={tp("/frontier")}>{t("frontier.title")}</a>
 				<a href={tp("/research")}>{t("research.title")}</a>
-				<a href="/atlas">Atlas</a>
+				<a href="/khipu">Khipu</a>
 				<a href={tp("/support")}>{t("support.title")}</a>
 				<a
 					href="https://github.com/crafter-research"
@@ -83,6 +83,17 @@ const tp = useTranslatedPath(lang);
 			</div>
 		</details>
 		<LanguagePicker />
+		<button
+			type="button"
+			class="agent-trigger"
+			data-agent-trigger
+			data-agent-hidden
+			title="Open the agent console"
+			aria-label="Open the agent console"
+		>
+			<span class="agent-dot" data-agent-dot aria-hidden="true"></span>
+			<span>Agent</span>
+		</button>
 		<ThemeSwitcher />
 	</nav>
 </header>
@@ -102,4 +113,23 @@ document.addEventListener("keydown", (event) => {
 		menu.querySelector("summary")?.focus();
 	}
 });
+
+const agentTrigger = document.querySelector<HTMLButtonElement>(
+	"[data-agent-trigger]",
+);
+
+agentTrigger?.addEventListener("click", () => {
+	void import("../lib/agent-console").then((module) => {
+		module.openAgentConsole();
+	});
+});
+
+const modelContext = (
+	document as Document & {
+		modelContext?: { registerTool?: unknown };
+	}
+).modelContext;
+if (typeof modelContext?.registerTool === "function") {
+	agentTrigger?.setAttribute("data-live", "true");
+}
 </script>

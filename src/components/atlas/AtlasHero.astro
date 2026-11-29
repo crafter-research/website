@@ -1,0 +1,175 @@
+---
+interface Specimen {
+	id: string;
+	caption: string;
+	cords: number;
+}
+
+interface Props {
+	build: string;
+	khipus: number;
+	cords: number;
+	tops: number;
+	subsidiaries: number;
+	discrepancies: number;
+	links: number;
+	specimens: Specimen[];
+}
+
+const {
+	build,
+	khipus,
+	cords,
+	tops,
+	subsidiaries,
+	discrepancies,
+	links,
+	specimens,
+} = Astro.props;
+
+const featured = specimens[0] ?? {
+	id: "KH0002",
+	caption: "AS001 · National Museum of the American Indian",
+	cords: 31,
+};
+
+const readout = [
+	["Khipus", khipus],
+	["Cords", cords],
+	["Top cords", tops],
+	["Subsidiaries", subsidiaries],
+	["Discrepancies", discrepancies],
+	["Curated links", links],
+] as const;
+
+const fmt = (value: number) => value.toLocaleString("en-US");
+---
+
+<header class="atl-hero">
+	<div class="atl-hero-copy">
+		<p class="atl-kicker">
+			<span class="atl-kicker-mark">Khipu Atlas</span>
+			<span>· Open tier</span>
+			<span>· Build <span class="atl-num">{build}</span></span>
+		</p>
+		<p class="atl-kicker atl-jump">
+			<a href="/khipu/compare">Compare</a>
+			<a href="/khipu/audit">Audit</a>
+			<button type="button" class="atl-key" data-command-open>
+				⌘K Command search
+			</button>
+		</p>
+		<h1>Every cord, measured and accounted for.</h1>
+		<p class="atl-lede">
+			{fmt(khipus)}
+			khipus from the open khipu databases, joined cord by cord. Lengths,
+			colours, knots and values stay as recorded; where sources disagree, both
+			readings stay visible.
+		</p>
+		<div class="atl-readout" aria-label="Corpus summary">
+			{readout.map(([label, value]) => (
+					<div class="atl-readout-cell">
+						<span class="atl-readout-value">{fmt(value)}</span>
+						<span class="atl-readout-label">{label}</span>
+					</div>
+				))}
+		</div>
+	</div>
+
+	<figure class="atl-plate atl-crop" data-hero-plate>
+		<figcaption class="atl-plate-head">
+			<span class="atl-mono">Specimen plate</span>
+			<span class="atl-mono" data-specimen-label>{featured.id}· schematic</span>
+			<span class="atl-ruler" aria-hidden="true">
+				{Array.from({ length: 18 }).map(() => <i></i>)}
+			</span>
+		</figcaption>
+		<div class="atl-plate-body">
+			<khipu-diagram
+				compact
+				khipu={featured.id}
+				mode="schematic"
+				overlays="knots,links"
+				aria-label={`Featured specimen ${featured.id} diagram`}
+			>
+				<khipu-diagram-surface>
+					<khipu-diagram-world></khipu-diagram-world>
+				</khipu-diagram-surface>
+			</khipu-diagram>
+			<span class="atl-plate-stat" data-specimen-stat>
+				{featured.id}
+				· {featured.cords.toLocaleString("en-US")} cords
+			</span>
+		</div>
+		<div class="atl-plate-foot">
+			<ui-segmented-control
+				aria-label="Featured specimen"
+				default-value={featured.id}
+			>
+				{specimens.map((specimen) => (
+						<ui-segmented-control-item
+							value={specimen.id}
+							data-caption={specimen.caption}
+							data-cords={specimen.cords}
+						>
+							{specimen.id}
+						</ui-segmented-control-item>
+					))}
+			</ui-segmented-control>
+			<span class="atl-caption" data-specimen-caption>{featured.caption}</span>
+			<a class="atl-inspect" href={`/khipu/${featured.id}`} data-specimen-link
+				>Inspect record →</a
+			>
+		</div>
+	</figure>
+</header>
+
+<script>
+import { runAtlasAction } from "./agent-bridge";
+
+const plate = document.querySelector<HTMLElement>("[data-hero-plate]");
+const diagram = plate?.querySelector<HTMLElement>("khipu-diagram");
+const control = plate?.querySelector<HTMLElement>("ui-segmented-control");
+const label = plate?.querySelector<HTMLElement>("[data-specimen-label]");
+const caption = plate?.querySelector<HTMLElement>("[data-specimen-caption]");
+const link = plate?.querySelector<HTMLAnchorElement>("[data-specimen-link]");
+const stat = plate?.querySelector<HTMLElement>("[data-specimen-stat]");
+
+const schematic = () => {
+	void runAtlasAction("khipu-diagram", "setMode", ["schematic"]);
+};
+
+const syncLabel = (id: string, mode: string) => {
+	if (label) label.textContent = `${id} · ${mode}`;
+};
+
+diagram?.addEventListener("modechange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (typeof value === "string") {
+		syncLabel(diagram.getAttribute("khipu") ?? "", value);
+	}
+});
+
+diagram?.addEventListener("statuschange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (value === "ready") schematic();
+});
+
+control?.addEventListener("valuechange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (typeof value !== "string" || value === "") return;
+	diagram?.setAttribute("khipu", value);
+	const item = control.querySelector<HTMLElement>(
+		`ui-segmented-control-item[value="${value}"]`,
+	);
+	const text = item?.dataset.caption ?? value;
+	const total = Number(item?.dataset.cords ?? "0");
+	if (label) label.textContent = `${value} · schematic`;
+	if (caption) caption.textContent = text;
+	if (link) link.href = `/khipu/${value}`;
+	if (stat) {
+		stat.textContent = `${value} · ${total.toLocaleString("en-US")} cords`;
+	}
+	schematic();
+});
+</script>

@@ -1,0 +1,492 @@
+---
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import CommandSearch from "../../components/atlas/CommandSearch.astro";
+import PhotoPanel from "../../components/atlas/PhotoPanel.astro";
+import Layout from "../../layouts/Layout.astro";
+import {
+	type AtlasLink,
+	type AtlasMeta,
+	type AtlasPhoto,
+	parseIndexJson,
+	parseKhipuJson,
+} from "../../lib/atlas/data";
+import { defaultMode } from "../../lib/atlas/diagram";
+import { normalizeEntries } from "../../lib/atlas/filters";
+
+const dataDir = new URL("../../../public/atlas/data/", import.meta.url);
+function read<T>(file: string): T {
+	return JSON.parse(readFileSync(new URL(file, dataDir), "utf8")) as T;
+}
+
+export function getStaticPaths() {
+	const indexPath = join(
+		process.cwd(),
+		"public",
+		"atlas",
+		"data",
+		"index.json",
+	);
+	const raw = JSON.parse(readFileSync(indexPath, "utf8")) as unknown;
+	return parseIndexJson(raw).map((entry) => ({ params: { id: entry.id } }));
+}
+
+const { id } = Astro.params;
+if (!id) throw new Error("Missing khipu id");
+
+const entries = normalizeEntries(parseIndexJson(read<unknown>("index.json")));
+const entry = entries.find((candidate) => candidate.id === id);
+if (!entry) throw new Error(`Unknown khipu ${id}`);
+
+const khipu = parseKhipuJson(read<unknown>(`k/${id}.json`));
+const meta = read<AtlasMeta>("meta.json");
+const photos = read<Record<string, AtlasPhoto>>("photos.json");
+const linkPayload = read<{ links?: unknown[] }>("links.json");
+const allLinks = Array.isArray(linkPayload.links)
+	? (linkPayload.links as AtlasLink[])
+	: [];
+const links = allLinks.filter((link) => link.a === id || link.b === id);
+const photo = photos[id] ?? null;
+
+const names = khipu.meta.other_names;
+const title = names[0] ? `${id} · ${names[0]}` : id;
+const cm = (value: number | null | undefined) =>
+	value == null ? "unrecorded" : `${value.toFixed(1)} cm`;
+const num = (value: number) => value.toLocaleString("en-US");
+const zOf = (value: number | null) => (value == null ? "—" : value.toFixed(2));
+const pOf = (value: number | null) =>
+	value == null
+		? "—"
+		: value < 0.001
+			? value.toExponential(1)
+			: value.toFixed(3);
+
+const counts = [
+	["Cords", khipu.meta.n_cords],
+	["Pendants", khipu.meta.n_pendants],
+	["Subsidiaries", khipu.meta.n_subsidiaries],
+	["Knots", khipu.meta.n_knots],
+	["Groups", khipu.meta.n_groups],
+] as const;
+
+const sourceBits: [number, string][] = [
+	[1, "OKR"],
+	[2, "KFG"],
+	[4, "KDB"],
+	[8, "AS1-AS9"],
+];
+const sourcesPresent = sourceBits
+	.filter(([bit]) => (entry.src & bit) !== 0)
+	.map(([, name]) => name);
+
+const facts = [
+	["Provenance", khipu.meta.provenance || "Unrecorded"],
+	["Museum", khipu.meta.museum || "Unrecorded"],
+	[
+		"Catalog",
+		`${khipu.meta.cataloger_prefix || entry.prefix || "—"} · ${
+			khipu.meta.investigator_num || entry.inv || "—"
+		}`,
+	],
+	[
+		"Urton archive",
+		khipu.meta.urton_archive_num == null
+			? "Not assigned"
+			: String(khipu.meta.urton_archive_num),
+	],
+	[
+		"Primary cord",
+		`${khipu.primary.color ?? "unrecorded"} · ${cm(khipu.primary.length_cm)}`,
+	],
+	["Primary source", khipu.meta.primary_source || "Unrecorded"],
+] as const;
+
+const description = `Khipu ${id}: ${num(khipu.meta.n_cords)} cords, ${num(
+	khipu.meta.n_subsidiaries,
+)} subsidiaries, ${num(khipu.disc.length)} source discrepancies and ${num(
+	links.length,
+)} cross-khipu links, with a physical and schematic cord diagram.`;
+
+const overlayFlags = [
+	["knots", "Knots", false],
+	["diffs", "OKR / KFG diffs", true],
+	["links", "Cross-khipu links", true],
+	["spacing", "Group gaps (descriptive)", false],
+	["ruler", "Ruler", false],
+] as const;
+
+const mode = defaultMode(khipu);
+const severityOf = (value: string) =>
+	value === "error" || value === "warn" ? value : "info";
+---
+
+<Layout
+	title={`${title} · Khipu Atlas`}
+	description={description}
+	lang="en"
+	ogImage="/og/home-en.png"
+>
+	<main class="atl-shell">
+		<nav class="atl-crumbs" aria-label="Breadcrumb">
+			<a href="/khipu">Khipu Atlas</a>
+			<span aria-hidden="true">/</span>
+			<span>{id}</span>
+		</nav>
+
+		<header class="atl-record-head">
+			<div>
+				<p class="atl-kicker">
+					<span class="atl-kicker-mark">Khipu record</span>
+					<span>· {sourcesPresent.join(" · ")}</span>
+				</p>
+				<h1>{id}</h1>
+				{names.length > 0 && <p class="atl-record-names">{names.join(" · ")}</p>}
+			</div>
+			<p class="atl-record-where">
+				<strong>{khipu.meta.provenance || "Provenance unrecorded"}</strong><br>
+				{khipu.meta.museum || "Museum unrecorded"}<br>
+				Primary cord {cm(khipu.primary.length_cm)}
+			</p>
+		</header>
+
+		<div class="atl-counts" aria-label="Cord counts">
+			{counts.map(([label, value]) => (
+					<div>
+						<span class="atl-count-value">{num(value)}</span>
+						<span class="atl-count-label">{label}</span>
+					</div>
+				))}
+		</div>
+
+		<div class="atl-detail">
+			<div class="atl-stack">
+				<section class="atl-panel" aria-labelledby="viewer-title">
+					<h2 class="atl-panel-title" id="viewer-title">Cord diagram</h2>
+					<div class="atl-viewer-bar">
+						<ui-segmented-control
+							aria-label="Diagram layout"
+							default-value={mode}
+							data-diagram-mode
+						>
+							<ui-segmented-control-item value="physical"
+								>Physical (cm)</ui-segmented-control-item
+							>
+							<ui-segmented-control-item value="schematic"
+								>Schematic</ui-segmented-control-item
+							>
+						</ui-segmented-control>
+						{overlayFlags.map(([name, label, pressed]) => (
+								<ui-toggle
+									data-overlay={name}
+									default-pressed={pressed ? true : undefined}
+								>
+									<button type="button">{label}</button>
+								</ui-toggle>
+							))}
+						<span class="atl-spacer"></span>
+						<span class="atl-zoom" role="group" aria-label="Zoom">
+							<button type="button" data-zoom="out" aria-label="Zoom out">
+								−
+							</button>
+							<button type="button" data-zoom="in" aria-label="Zoom in">
+								+
+							</button>
+							<button type="button" data-zoom="fit">Fit</button>
+						</span>
+					</div>
+					<khipu-diagram
+						id="khipu-main-diagram"
+						khipu={id}
+						aria-label={`${id} cord diagram`}
+					>
+						<div class="atl-viewer-body">
+							<khipu-diagram-surface>
+								<khipu-diagram-world></khipu-diagram-world>
+							</khipu-diagram-surface>
+						</div>
+						<khipu-diagram-inspector
+							class="atl-inspector"
+						></khipu-diagram-inspector>
+						<khipu-diagram-status class="atl-status"></khipu-diagram-status>
+					</khipu-diagram>
+					<p class="atl-hint">
+						←/→/↑/↓ walk cords · <kbd>m</kbd> layout · <kbd>f</kbd> fit ·
+						<kbd>0</kbd>
+						reset zoom
+					</p>
+				</section>
+
+				<section class="atl-panel" aria-labelledby="links-title">
+					<h2 class="atl-panel-title" id="links-title">
+						Cross-khipu links · {links.length}
+					</h2>
+					{links.length === 0 ? (
+							<p class="atl-lede">
+								No cross-khipu link is recorded for {id}. Candidate links are
+								statistical associations, not historical claims.
+							</p>
+						) : (
+							<div class="atl-bleed-scroll">
+								<table class="atl-table-plain">
+									<thead>
+										<tr>
+											<th scope="col">Pair</th>
+											<th scope="col">Label</th>
+											<th scope="col">Test</th>
+											<th scope="col">z</th>
+											<th scope="col">p FWER</th>
+											<th scope="col">Note</th>
+											<th scope="col">Align</th>
+										</tr>
+									</thead>
+									<tbody>
+										{links.map((link) => {
+											const other = link.a === id ? link.b : link.a;
+											return (
+												<tr>
+													<td>
+														<a href={`/khipu/${other}`}>{other}</a>
+													</td>
+													<td>
+														<span class="atl-badge" data-label={link.label}>
+															{link.label}
+														</span>
+													</td>
+													<td>{link.test ?? "—"}</td>
+													<td>{zOf(link.z)}</td>
+													<td>{pOf(link.p_fwer)}</td>
+													<td>{link.note ?? "—"}</td>
+													<td>
+														<a href={`/khipu/compare?a=${link.a}&b=${link.b}`}>
+															open
+														</a>
+													</td>
+												</tr>
+											);
+										})}
+									</tbody>
+								</table>
+							</div>
+						)}
+					<p class="atl-hint">
+						Labels are lead, control, candidate, exploratory, literature or
+						alias. p FWER is the family-wise error rate corrected value.
+					</p>
+				</section>
+
+				<section class="atl-panel" aria-labelledby="audit-title">
+					<h2 class="atl-panel-title" id="audit-title">
+						Discrepancies and quality flags
+					</h2>
+					<details class="atl-disclosure" open={khipu.disc.length > 0}>
+						<summary>Source discrepancies · {khipu.disc.length}</summary>
+						{khipu.disc.length === 0 ? (
+								<p class="atl-hint">OKR and KFG agree on every recorded field.</p>
+							) : (
+								<div class="atl-bleed-scroll">
+									<table class="atl-table-plain">
+										<thead>
+											<tr>
+												<th scope="col">Cord</th>
+												<th scope="col">Field</th>
+												<th scope="col">OKR</th>
+												<th scope="col">KFG</th>
+												<th scope="col">Kind</th>
+											</tr>
+										</thead>
+										<tbody>
+											{khipu.disc.map((row) => (
+												<tr>
+													<td>{row[0]}</td>
+													<td>{row[1]}</td>
+													<td>{row[2] ?? "—"}</td>
+													<td>{row[3] ?? "—"}</td>
+													<td>{row[4]}</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+							)}
+					</details>
+					<details class="atl-disclosure">
+						<summary>Quality flags · {khipu.flags.length}</summary>
+						{khipu.flags.length === 0 ? (
+								<p class="atl-hint">No quality flag is recorded for this record.</p>
+							) : (
+								<div class="atl-bleed-scroll">
+									<table class="atl-table-plain">
+										<thead>
+											<tr>
+												<th scope="col">Entity</th>
+												<th scope="col">Flag</th>
+												<th scope="col">Severity</th>
+												<th scope="col">Detail</th>
+											</tr>
+										</thead>
+										<tbody>
+											{khipu.flags.map((row) => (
+												<tr>
+													<td>{row[0]}</td>
+													<td>{row[1]}</td>
+													<td>
+														<span class="atl-badge" data-label={severityOf(row[2])}>
+															{row[2]}
+														</span>
+													</td>
+													<td>{row[3]}</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+							)}
+					</details>
+					<a class="atl-inspect" href={`/khipu/audit?khipu=${id}`}
+						>Open the corpus-wide audit table →</a
+					>
+				</section>
+			</div>
+
+			<aside class="atl-stack">
+				<PhotoPanel
+					id={id}
+					museum={khipu.meta.museum || "Museum unrecorded"}
+					photo={photo}
+				/>
+
+				<section class="atl-panel" aria-labelledby="sources-audit">
+					<h2 class="atl-panel-title" id="sources-audit">
+						Sources &amp; data audit
+					</h2>
+					<dl class="atl-facts">
+						<div>
+							<dt>Primary source</dt>
+							<dd>{khipu.meta.primary_source || "Unrecorded"}</dd>
+						</div>
+						<div>
+							<dt>Sources present</dt>
+							<dd>{sourcesPresent.join(" · ") || "Unrecorded"}</dd>
+						</div>
+						<div>
+							<dt>Positions</dt>
+							<dd>{khipu.meta.pos_recorded ? "Recorded" : "Estimated"}</dd>
+						</div>
+						<div>
+							<dt>Discrepancies</dt>
+							<dd>{num(khipu.disc.length)}</dd>
+						</div>
+						<div>
+							<dt>Flags</dt>
+							<dd>{num(khipu.flags.length)}</dd>
+						</div>
+						<div>
+							<dt>Cross-khipu links</dt>
+							<dd>{num(links.length)}</dd>
+						</div>
+					</dl>
+					<p class="atl-hint">
+						Readings from every source stay visible; the audit card reports what
+						was recorded, not an interpretation.
+					</p>
+				</section>
+
+				<section class="atl-panel" aria-labelledby="facts-title">
+					<h2 class="atl-panel-title" id="facts-title">Record</h2>
+					<dl class="atl-facts">
+						{facts.map(([label, value]) => (
+								<div>
+									<dt>{label}</dt>
+									<dd>{value}</dd>
+								</div>
+							))}
+					</dl>
+				</section>
+
+				<section class="atl-panel" aria-labelledby="unified-title">
+					<h2 class="atl-panel-title" id="unified-title">Sources unified</h2>
+					<ul class="atl-src-list">
+						{meta.sources.map((source) => (
+							<li>
+								<span>{source.name}</span>
+								<span class="atl-hint">{source.version} · {source.license}</span>
+							</li>
+						))}
+					</ul>
+				</section>
+			</aside>
+		</div>
+	</main>
+	<CommandSearch />
+</Layout>
+
+<script>
+import { runAtlasAction } from "../../components/atlas/agent-bridge";
+import "../../lib/atlas/primitives";
+
+interface SegmentedLike extends HTMLElement {
+	value?: string;
+}
+interface ToggleLike extends HTMLElement {
+	pressed?: boolean;
+}
+
+const diagram = document.querySelector<HTMLElement>("#khipu-main-diagram");
+const mode = document.querySelector<SegmentedLike>("[data-diagram-mode]");
+const toggles = Array.from(
+	document.querySelectorAll<ToggleLike>("ui-toggle[data-overlay]"),
+);
+const zoomButtons = Array.from(
+	document.querySelectorAll<HTMLButtonElement>("[data-zoom]"),
+);
+
+const act = (action: string, ...args: unknown[]) =>
+	runAtlasAction("khipu-diagram", action, args);
+
+mode?.addEventListener("valuechange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (typeof value !== "string" || value === "") return;
+	void act("setMode", value);
+});
+
+for (const toggle of toggles) {
+	toggle.addEventListener("pressedchange", (event) => {
+		const pressed = (event as CustomEvent<{ value?: boolean }>).detail?.value;
+		const name = toggle.dataset.overlay ?? "";
+		if (name === "" || pressed === undefined) return;
+		void act("toggleOverlay", name);
+	});
+}
+
+for (const button of zoomButtons) {
+	button.addEventListener("click", () => {
+		const action = button.dataset.zoom ?? "";
+		if (action === "in") void act("zoomBy", 1.25);
+		else if (action === "out") void act("zoomBy", 0.8);
+		else if (action === "fit") void act("fit");
+	});
+}
+
+diagram?.addEventListener("modechange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (mode != null && typeof value === "string" && value !== mode.value) {
+		mode.value = value;
+	}
+});
+
+diagram?.addEventListener("overlayschange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (typeof value !== "string") return;
+	const active = new Set(
+		value
+			.split(",")
+			.map((entry) => entry.trim())
+			.filter(Boolean),
+	);
+	for (const toggle of toggles) {
+		const name = toggle.dataset.overlay ?? "";
+		const want = active.has(name);
+		if (toggle.pressed !== want) toggle.pressed = want;
+	}
+});
+</script>

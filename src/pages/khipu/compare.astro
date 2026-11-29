@@ -1,0 +1,112 @@
+---
+import { readFileSync } from "node:fs";
+import CommandSearch from "../../components/atlas/CommandSearch.astro";
+import Layout from "../../layouts/Layout.astro";
+
+const dataDir = new URL("../../../public/atlas/data/", import.meta.url);
+function read<T>(file: string): T {
+	return JSON.parse(readFileSync(new URL(file, dataDir), "utf8")) as T;
+}
+
+const payload = read<{ links?: { label?: string }[] }>("links.json");
+const links = Array.isArray(payload.links) ? payload.links : [];
+const count = (label: string) =>
+	links.filter((link) => link.label === label).length;
+
+const presets = [
+	["Candidates", count("candidate")],
+	["Known pairs", count("control")],
+	["Leads", count("lead")],
+	["Exploratory", count("exploratory")],
+	["Literature / alias", count("literature") + count("alias")],
+] as const;
+---
+
+<Layout
+	title="Compare khipus · Khipu Atlas"
+	description="Align two khipus cord by cord: matched runs, mirrored orientation, and a value-by-value comparison with honest link labels."
+	lang="en"
+	ogImage="/og/home-en.png"
+>
+	<main class="atl-shell">
+		<header>
+			<p class="atl-kicker">
+				<span class="atl-kicker-mark">Khipu Atlas</span>
+				<span>· Comparison</span>
+			</p>
+			<h1 class="atl-page-title">Two khipus, cord to cord.</h1>
+			<p class="atl-lede">
+				Pick a recorded link or any two records. Matched cords are stacked in
+				the same column, with connector bands for each pair and a table of
+				values, lengths and colours.
+			</p>
+			<p class="atl-hint" style="margin-top: 0.9rem;">
+				{presets
+						.filter(([, value]) => value > 0)
+						.map(([label, value]) => `${label} ${value}`)
+						.join(" · ")}
+			</p>
+		</header>
+
+		<section class="atl-section" aria-label="Alignment viewer">
+			<div class="atl-viewer-bar">
+				<ui-segmented-control
+					aria-label="Alignment layout"
+					default-value="aligned"
+					data-compare-view
+				>
+					<ui-segmented-control-item value="aligned"
+						>Aligned</ui-segmented-control-item
+					>
+					<ui-segmented-control-item value="side"
+						>Side by side</ui-segmented-control-item
+					>
+				</ui-segmented-control>
+				<span class="atl-hint">
+					Matched cords share a column · connector bands link each pair
+				</span>
+			</div>
+			<khipu-compare aria-label="Compare two khipu"></khipu-compare>
+			<p class="atl-note">
+				<span class="atl-note-mark" aria-hidden="true"></span>
+				<span>
+					Labels are lead, control, candidate, exploratory, literature or alias.
+					Tests name the statistic used and p FWER is the family-wise error rate
+					corrected value. Candidate alignments are statistical associations,
+					not historical claims.
+				</span>
+			</p>
+		</section>
+	</main>
+	<CommandSearch />
+</Layout>
+
+<script>
+import { runAtlasAction } from "../../components/atlas/agent-bridge";
+import "../../lib/atlas/primitives";
+
+const params = new URLSearchParams(window.location.search);
+const valid = (value: string | null): value is string =>
+	value != null && /^KH\d{4}$/.test(value);
+const a = params.get("a");
+const b = params.get("b");
+
+const viewControl = document.querySelector<HTMLElement & { value?: string }>(
+	"[data-compare-view]",
+);
+const requested = params.get("view");
+if (viewControl != null && (requested === "aligned" || requested === "side")) {
+	viewControl.value = requested;
+}
+
+viewControl?.addEventListener("valuechange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (value === "aligned" || value === "side") {
+		void runAtlasAction("khipu-compare", "setView", [value]);
+	}
+});
+
+if (valid(a) && valid(b) && a !== b) {
+	void runAtlasAction("khipu-compare", "setPair", [a, b]);
+}
+</script>

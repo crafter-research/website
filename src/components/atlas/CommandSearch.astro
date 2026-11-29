@@ -1,0 +1,31 @@
+---
+interface Props {
+	label?: string;
+}
+
+const { label = "Search khipu, pages and links" } = Astro.props;
+---
+
+<khipu-command-search aria-label={label}></khipu-command-search>
+
+<script>
+const search = document.querySelector<HTMLElement>("khipu-command-search");
+
+const open = () => {
+	search?.setAttribute("open", "");
+};
+
+for (const trigger of document.querySelectorAll<HTMLElement>(
+	"[data-command-open]",
+)) {
+	trigger.addEventListener("click", (event) => {
+		event.preventDefault();
+		open();
+	});
+}
+
+search?.addEventListener("openchange", (event) => {
+	const value = (event as CustomEvent<{ value?: boolean }>).detail?.value;
+	if (value === false) search.removeAttribute("open");
+});
+</script>

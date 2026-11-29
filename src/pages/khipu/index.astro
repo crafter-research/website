@@ -1,0 +1,414 @@
+---
+import { readFileSync } from "node:fs";
+import AtlasHero from "../../components/atlas/AtlasHero.astro";
+import CatalogToolbar from "../../components/atlas/CatalogToolbar.astro";
+import CommandSearch from "../../components/atlas/CommandSearch.astro";
+import Layout from "../../layouts/Layout.astro";
+import { type AtlasMeta, parseIndexJson } from "../../lib/atlas/data";
+import {
+	corpusStats,
+	defaultFilters,
+	facetCounts,
+	normalizeEntries,
+} from "../../lib/atlas/filters";
+
+const dataDir = new URL("../../../public/atlas/data/", import.meta.url);
+function read<T>(file: string): T {
+	return JSON.parse(readFileSync(new URL(file, dataDir), "utf8")) as T;
+}
+
+const entries = normalizeEntries(parseIndexJson(read<unknown>("index.json")));
+const meta = read<AtlasMeta>("meta.json");
+const linkPayload = read<{ links?: unknown[] }>("links.json");
+const stats = corpusStats(entries);
+const curatedLinks = Array.isArray(linkPayload.links)
+	? linkPayload.links.length
+	: stats.links;
+const facets = facetCounts(entries, defaultFilters());
+
+const province = facets.prov
+	.filter((entry) => entry.value !== "Unknown")
+	.slice(0, 40);
+const prefixes = facets.prefix.slice(0, 40);
+
+const specimenIds = ["KH0002", "KH0175", "KH0049", "KH0128"] as const;
+const byId = new Map(entries.map((entry) => [entry.id, entry]));
+const specimens = specimenIds.map((id) => {
+	const entry = byId.get(id);
+	const name = entry?.names[0] ?? entry?.inv ?? id;
+	const placed =
+		entry?.prov != null && entry.prov !== "Unknown"
+			? entry.prov
+			: (entry?.museum ?? "Provenance unrecorded");
+	return { id, caption: `${name} · ${placed}`, cords: entry?.n ?? 0 };
+});
+
+const description = `Khipu (Quipu) Atlas: ${stats.khipus} khipus from the open khipu databases, joined cord by cord. Physical and schematic cord diagrams, source discrepancies, quality flags, and candidate cross-khipu links for the Andean knotted-cord records known as khipu or quipu.`;
+
+const keywords = [
+	"khipu",
+	"quipu",
+	"khipu atlas",
+	"quipu atlas",
+	"Khipu (Quipu) Atlas",
+	"Inca khipu",
+	"Andean knot records",
+	"cord archive",
+];
+
+const build = meta.build.slice(0, 8);
+---
+
+<Layout
+	title="Khipu (Quipu) Atlas · Crafter Research"
+	description={description}
+	keywords={keywords}
+	lang="en"
+	ogImage="/og/home-en.png"
+>
+	<main class="atl-shell">
+		<AtlasHero
+			build={build}
+			khipus={stats.khipus}
+			cords={stats.cords}
+			tops={stats.tops}
+			subsidiaries={stats.subsidiaries}
+			discrepancies={stats.discrepancies}
+			links={curatedLinks}
+			specimens={specimens}
+		/>
+
+		<p class="atl-note">
+			<span class="atl-note-mark" aria-hidden="true"></span>
+			<span>
+				Exploratory cross-khipu analyses were locally locked and run before any
+				remote push; they are reported as candidate leads, not external
+				preregistered confirmations.
+			</span>
+		</p>
+
+		<section class="atl-section" id="catalog" aria-labelledby="catalog-title">
+			<div class="atl-section-head">
+				<h2 class="atl-section-title" id="catalog-title">Catalog</h2>
+				<span class="atl-hint">
+					Open tier · <span class="atl-num">{entries.length}</span> records
+				</span>
+			</div>
+
+			<CatalogToolbar
+				facets={[
+					{ id: "prov", label: "Provenance", values: province },
+					{ id: "prefix", label: "Prefix", values: prefixes },
+					{ id: "src", label: "Source", values: facets.src },
+				]}
+				total={entries.length}
+			/>
+
+			<khipu-catalog aria-label="Khipu catalog">
+				<div class="atl-bleed-scroll">
+					<khipu-catalog-results></khipu-catalog-results>
+				</div>
+				<khipu-catalog-empty class="atl-empty">
+					No khipu matches this combination. Reset the filters to see the full
+					catalog.
+				</khipu-catalog-empty>
+				<div class="atl-catalog-foot">
+					<khipu-catalog-count></khipu-catalog-count>
+					<khipu-catalog-pagination></khipu-catalog-pagination>
+				</div>
+			</khipu-catalog>
+		</section>
+
+		<section class="atl-section" aria-labelledby="sources-title">
+			<div class="atl-section-head">
+				<h2 class="atl-section-title" id="sources-title">Sources</h2>
+				<span class="atl-hint">Transcribed, never inferred</span>
+			</div>
+			<div class="atl-facts">
+				{meta.sources.map((source) => (
+						<div>
+							<dt>{source.name}</dt>
+							<dd>
+								{source.version} · {source.license}
+								{source.doi && <code> · {source.doi}</code>}
+							</dd>
+						</div>
+					))}
+			</div>
+			<p class="atl-note">
+				<span class="atl-note-mark" aria-hidden="true"></span>
+				<span>
+					Reading order follows the source databases. Where sources disagree the
+					atlas keeps both values and records the difference instead of choosing
+					one.
+				</span>
+			</p>
+		</section>
+	</main>
+	<CommandSearch />
+</Layout>
+
+<script>
+import { runAtlasAction } from "../../components/atlas/agent-bridge";
+import { type AtlasFilters, readUrl, writeUrl } from "../../lib/atlas/filters";
+import "../../lib/atlas/primitives";
+
+interface SelectLike extends HTMLElement {
+	value?: string | null;
+}
+interface SegmentedLike extends HTMLElement {
+	value?: string;
+}
+interface ToggleLike extends HTMLElement {
+	pressed?: boolean;
+}
+interface CheckboxLike extends HTMLElement {
+	checked?: boolean;
+}
+
+interface State {
+	query: string;
+	view: string;
+	sort: string;
+	page: number;
+	filters: AtlasFilters;
+}
+
+const toolbar = document.querySelector<HTMLElement>("[data-catalog-toolbar]");
+const search = toolbar?.querySelector<HTMLInputElement>(
+	"[data-catalog-search]",
+);
+const sort = toolbar?.querySelector<SelectLike>("[data-catalog-sort]");
+const view = toolbar?.querySelector<SegmentedLike>("[data-catalog-view]");
+const chipsRow = toolbar?.querySelector<HTMLElement>("[data-chips-row]");
+const chips = toolbar?.querySelector<HTMLElement>("[data-catalog-chips]");
+const reset = toolbar?.querySelector<HTMLButtonElement>("[data-catalog-reset]");
+const boxes = Array.from(
+	toolbar?.querySelectorAll<CheckboxLike>("ui-checkbox[data-facet]") ?? [],
+);
+const toggles = Array.from(
+	toolbar?.querySelectorAll<ToggleLike>("[data-catalog-flag]") ?? [],
+);
+
+const start = readUrl(new URL(window.location.href));
+const explicitView = new URL(window.location.href).searchParams.get("view");
+const state: State = {
+	query: start.query,
+	view: explicitView === "grid" ? "grid" : "table",
+	sort: start.sort,
+	page: start.page,
+	filters: start.filters,
+};
+
+const filterKey = (name: string) => name as keyof AtlasFilters;
+const isFlag = (name: string): boolean =>
+	name === "photo" || name === "disc" || name === "links" || name === "top";
+
+const writeLocation = () => {
+	const url = writeUrl(new URL(window.location.href), {
+		query: state.query,
+		view: state.view as "grid" | "table",
+		sort: state.sort as "id" | "n" | "disc" | "links" | "names",
+		page: state.page,
+		filters: state.filters,
+	});
+	window.history.replaceState(window.history.state, "", url.toString());
+};
+
+const rowLabel = (facet: string, value: string): string => {
+	const box = boxes.find(
+		(entry) =>
+			entry.dataset.facet === facet && (entry.dataset.value ?? "") === value,
+	);
+	const text =
+		box?.parentElement?.querySelector(".atl-pop-label")?.textContent ?? value;
+	return `${facet} · ${text}`.trim();
+};
+
+const activeEntries = (): { facet: string; value: string; label: string }[] => {
+	const list: { facet: string; value: string; label: string }[] = [];
+	for (const [facet, value] of Object.entries(state.filters)) {
+		if (typeof value === "boolean") {
+			if (value) list.push({ facet, value: "1", label: facet });
+			continue;
+		}
+		if (value !== "")
+			list.push({ facet, value, label: rowLabel(facet, value) });
+	}
+	return list;
+};
+
+const renderChips = () => {
+	if (chips == null || chipsRow == null) return;
+	chips.textContent = "";
+	const entries = activeEntries();
+	chipsRow.hidden = entries.length === 0;
+	for (const entry of entries) {
+		const chip = document.createElement("span");
+		chip.className = "atl-chip";
+		const text = document.createElement("span");
+		text.textContent = entry.label;
+		const clear = document.createElement("button");
+		clear.type = "button";
+		clear.className = "atl-chip-x";
+		clear.setAttribute("aria-label", `Remove ${entry.label}`);
+		clear.textContent = "×";
+		clear.addEventListener("click", () => {
+			clearFacet(entry.facet, entry.value);
+		});
+		chip.append(text, clear);
+		chips.appendChild(chip);
+	}
+	const selected = new Map<string, number>();
+	for (const entry of entries) {
+		selected.set(entry.facet, (selected.get(entry.facet) ?? 0) + 1);
+	}
+	for (const marker of toolbar?.querySelectorAll<HTMLElement>(
+		"[data-facet-count]",
+	) ?? []) {
+		const id = marker.dataset.facetCount ?? "";
+		const count = selected.get(id) ?? 0;
+		marker.textContent = count > 0 ? `· ${count}` : "";
+	}
+};
+
+const act = (action: string, ...args: unknown[]) =>
+	runAtlasAction("khipu-catalog", action, args);
+
+const setFacet = async (facet: string, value: string | boolean) => {
+	const writable = state.filters as unknown as Record<string, string | boolean>;
+	writable[facet] = value;
+	writeLocation();
+	renderChips();
+	await act("setFilter", facet, value === true ? "true" : value);
+};
+
+const clearFacet = (facet: string, value: string) => {
+	const box = boxes.find(
+		(entry) =>
+			entry.dataset.facet === facet && (entry.dataset.value ?? "") === value,
+	);
+	if (box) box.checked = false;
+	const toggle = toggles.find((entry) => entry.dataset.catalogFlag === facet);
+	if (toggle) toggle.pressed = false;
+	void setFacet(facet, isFlag(facet) ? false : "");
+};
+
+const syncControls = () => {
+	if (search) search.value = state.query;
+	if (sort) sort.value = state.sort;
+	if (view) view.value = state.view;
+	for (const box of boxes) {
+		box.checked =
+			state.filters[filterKey(box.dataset.facet ?? "")] ===
+			(box.dataset.value ?? "");
+	}
+	for (const toggle of toggles) {
+		const name = toggle.dataset.catalogFlag ?? "";
+		toggle.pressed = state.filters[filterKey(name)] === true;
+	}
+	renderChips();
+};
+
+let queryTimer = 0;
+search?.addEventListener("input", () => {
+	window.clearTimeout(queryTimer);
+	queryTimer = window.setTimeout(() => {
+		state.query = search.value;
+		state.page = 1;
+		writeLocation();
+		void act("setQuery", state.query);
+	}, 160);
+});
+
+document.addEventListener("keydown", (event) => {
+	if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey)
+		return;
+	const target = event.target;
+	if (
+		target instanceof HTMLElement &&
+		target.closest("input, textarea, [contenteditable='true']") != null
+	) {
+		return;
+	}
+	event.preventDefault();
+	search?.focus();
+});
+
+sort?.addEventListener("valuechange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (typeof value !== "string" || value === "") return;
+	state.sort = value;
+	state.page = 1;
+	writeLocation();
+	void act("setSort", value);
+});
+
+view?.addEventListener("valuechange", (event) => {
+	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
+	if (typeof value !== "string" || value === "") return;
+	state.view = value;
+	writeLocation();
+	void act("setView", value);
+});
+
+for (const box of boxes) {
+	box.addEventListener("checkedchange", (event) => {
+		const checked = (event as CustomEvent<{ value?: boolean }>).detail?.value;
+		const facet = box.dataset.facet ?? "";
+		const value = box.dataset.value ?? "";
+		if (isFlag(facet)) {
+			void setFacet(facet, checked === true);
+			return;
+		}
+		void setFacet(facet, checked === true ? value : "");
+	});
+}
+
+for (const toggle of toggles) {
+	toggle.addEventListener("pressedchange", (event) => {
+		const pressed = (event as CustomEvent<{ value?: boolean }>).detail?.value;
+		const facet = toggle.dataset.catalogFlag ?? "";
+		void setFacet(facet, pressed === true);
+	});
+}
+
+reset?.addEventListener("click", () => {
+	state.query = "";
+	state.sort = "id";
+	state.view = "table";
+	state.page = 1;
+	state.filters = {
+		prov: "",
+		museum: "",
+		prefix: "",
+		src: "",
+		utype: "",
+		archive: "",
+		photo: false,
+		disc: false,
+		links: false,
+		top: false,
+	};
+	if (search) search.value = "";
+	writeLocation();
+	syncControls();
+	void (async () => {
+		await act("clearFilters");
+		await act("setView", "table");
+		await act("setSort", "id");
+	})();
+});
+
+document
+	.querySelector("khipu-catalog")
+	?.addEventListener("pagechange", (event) => {
+		const value = (event as CustomEvent<{ value?: number }>).detail?.value;
+		if (typeof value !== "number") return;
+		state.page = value;
+		writeLocation();
+	});
+
+syncControls();
+if (explicitView !== "grid") void act("setView", "table");
+</script>

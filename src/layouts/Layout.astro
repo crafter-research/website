@@ -51,6 +51,9 @@ const alternates = altLangs.map((code) => ({
 		siteURL,
 	).href,
 }));
+const jsonLdBlocks = jsonLd.map((entry) =>
+	JSON.stringify(entry).replace(/\u003c/g, "\\u003c"),
+);
 ---
 
 <html lang={lang}>
@@ -61,20 +64,20 @@ const alternates = altLangs.map((code) => ({
 		<meta name="viewport" content="width=device-width">
 		<meta name="description" content={description}>
 		<link rel="canonical" href={canonicalURL.href}>
-		{alternates.map((alt) => <link rel="alternate" hreflang={alt.code} href={alt.href}>)}
+		{alternates.map((alt) => <link rel="alternate" hreflang={alt.code} href={alt.href} />)}
 		<link rel="alternate" hreflang="x-default" href={alternates[0].href}>
-		{keywords.length > 0 && <meta name="keywords" content={keywords.join(", ")}>}
+		{keywords.length > 0 && <meta name="keywords" content={keywords.join(", ")} />}
 		<meta property="og:title" content={title}>
 		<meta property="og:description" content={description}>
 		<meta property="og:url" content={canonicalURL.href}>
 		<meta property="og:site_name" content="Crafter Research">
 		<meta property="og:locale" content={ogLocales[lang]}>
 		<meta property="og:type" content={article ? "article" : "website"}>
-		{article && <meta property="article:published_time" content={article.publishedTime.toISOString()}>}
-		{article && <meta property="article:author" content={article.author}>}
-		{article?.tags.map((tag) => <meta property="article:tag" content={tag}>)}
-		{article && <meta name="author" content={article.author}>}
-		{jsonLd.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data)} />)}
+		{article && <meta property="article:published_time" content={article.publishedTime.toISOString()} />}
+		{article && <meta property="article:author" content={article.author} />}
+		{article?.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+		{article && <meta name="author" content={article.author} />}
+		{jsonLdBlocks.map((block) => <script type="application/ld+json" set:html={block} />)}
 		<meta property="og:image" content={ogImageURL.href}>
 		<meta property="og:image:width" content="1200">
 		<meta property="og:image:height" content="630">
@@ -105,5 +108,16 @@ const alternates = altLangs.map((code) => ({
 		<SiteHeader lang={lang} />
 		<div id="main-content" tabindex="-1"><slot /></div>
 		<SiteFooter lang={lang} />
+		<script>
+		const boot = () =>
+			import("../lib/webmcp")
+				.then((module) => module.startWebMcp())
+				.catch(() => {});
+		if ("requestIdleCallback" in window) {
+			window.requestIdleCallback(boot, { timeout: 3000 });
+		} else {
+			setTimeout(boot, 1500);
+		}
+		</script>
 	</body>
 </html>
