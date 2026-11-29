@@ -2213,6 +2213,21 @@ ui-menu-content:not(:defined) {
 	margin: 0;
 }
 
+.article-abstract-body a {
+	color: var(--color-text);
+	text-decoration: underline;
+	text-decoration-color: var(--color-muted);
+	text-underline-offset: 0.2em;
+	transition:
+		color 0.15s ease,
+		text-decoration-color 0.15s ease;
+}
+
+.article-abstract-body a:is(:hover, :focus-visible) {
+	color: var(--color-accent);
+	text-decoration-color: var(--color-accent);
+}
+
 .research-prose {
 	color: var(--color-muted-strong);
 	line-height: 1.75;
@@ -5558,6 +5573,205 @@ body {
 
 .atl-zoom button:hover {
 	border-color: var(--atl-signal);
+}
+
+/* ── Khipu viewer card ── */
+
+.atl-viewer-card {
+	min-width: 0;
+}
+
+.atl-viewer-card .atl-viewer-bar {
+	border-bottom: 1px solid var(--atl-hair);
+	gap: 0.5rem;
+	margin-bottom: 0.7rem;
+	padding: 0 0 0.65rem;
+}
+
+.atl-layers {
+	align-items: center;
+	display: inline-flex;
+}
+
+.atl-layers-trigger,
+.atl-dock-group button {
+	align-items: center;
+	background: var(--atl-panel);
+	color: var(--atl-text);
+	cursor: pointer;
+	display: inline-flex;
+	font-family: var(--font-mono);
+	font-size: 0.68rem;
+	gap: 0.35rem;
+	transition:
+		background 140ms ease,
+		border-color 140ms ease,
+		color 140ms ease;
+}
+
+.atl-layers-trigger {
+	border: 1px solid var(--atl-hair-strong);
+	border-radius: 0.45rem;
+	height: 2rem;
+	padding: 0 0.55rem;
+}
+
+.atl-layers-trigger:is(:hover, :focus-visible),
+.atl-layers-trigger[data-popup-open] {
+	border-color: var(--atl-signal);
+}
+
+.atl-layers-trigger:focus-visible {
+	outline: 2px solid var(--atl-signal);
+	outline-offset: 2px;
+}
+
+.atl-layers-caret {
+	color: var(--atl-muted);
+	font-size: 0.58rem;
+	line-height: 1;
+}
+
+.atl-layers-badge {
+	align-items: center;
+	background: var(--atl-signal);
+	border-radius: 999px;
+	color: var(--atl-bg);
+	display: inline-flex;
+	font-size: 0.55rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	height: 0.95rem;
+	justify-content: center;
+	min-width: 0.95rem;
+	padding: 0 0.22rem;
+}
+
+.atl-layers-badge[hidden] {
+	display: none;
+}
+
+.atl-bar-dock {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	margin-inline-start: auto;
+}
+
+.atl-dock-group {
+	background: var(--atl-panel);
+	border: 1px solid var(--atl-hair-strong);
+	border-radius: 0.45rem;
+	display: inline-flex;
+	overflow: hidden;
+}
+
+.atl-dock-group button {
+	border: 0;
+	border-inline-start: 1px solid var(--atl-hair);
+	height: 2rem;
+	min-width: 2rem;
+	padding: 0 0.5rem;
+}
+
+.atl-dock-group button:first-child {
+	border-inline-start: 0;
+}
+
+.atl-dock-group button:is(:hover, :focus-visible) {
+	background: var(--atl-panel-2);
+}
+
+.atl-dock-group button:focus-visible {
+	outline: 2px solid var(--atl-signal);
+	outline-offset: -2px;
+}
+
+.atl-dock-group button:disabled {
+	cursor: progress;
+	opacity: 0.6;
+}
+
+.atl-dock-group button[aria-pressed="true"] {
+	background: color-mix(in srgb, var(--atl-signal) 16%, transparent);
+	color: var(--atl-text);
+}
+
+.atl-dock-ico {
+	flex: 0 0 auto;
+	height: 0.85rem;
+	width: 0.85rem;
+}
+
+.atl-dock-group button.atl-dock-icon {
+	justify-content: center;
+	padding: 0;
+}
+
+.atl-pop-list .atl-pop-row .atl-pop-label {
+	color: var(--atl-text);
+	font-family: var(--font-sans);
+	font-size: 0.76rem;
+	margin-left: 0;
+}
+
+[data-icon="compress"] {
+	display: none;
+}
+
+.atl-viewer-card[data-fullscreen="true"] [data-icon="expand"] {
+	display: none;
+}
+
+.atl-viewer-card[data-fullscreen="true"] [data-icon="compress"] {
+	display: block;
+}
+
+.atl-viewer-card[data-fullscreen="true"] {
+	background: var(--atl-panel);
+	border: 1px solid var(--atl-hair-strong);
+	border-radius: 12px;
+	box-shadow: var(--atl-shadow);
+	display: flex;
+	flex-direction: column;
+	inset: 1rem;
+	padding: 0.85rem 1rem 0.6rem;
+	position: fixed;
+	z-index: 80;
+}
+
+.atl-viewer-card[data-fullscreen="true"]::before {
+	background: color-mix(in srgb, var(--atl-bg) 76%, transparent);
+	content: "";
+	inset: 0;
+	position: fixed;
+	z-index: -1;
+}
+
+.atl-viewer-card[data-fullscreen="true"] .atl-viewer-bar {
+	flex: 0 0 auto;
+}
+
+.atl-viewer-card[data-fullscreen="true"] khipu-diagram {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.atl-viewer-card[data-fullscreen="true"] .atl-viewer-body {
+	flex: 1 1 auto;
+	height: auto;
+	min-height: 0;
+}
+
+.atl-viewer-card[data-fullscreen="true"] .atl-hint {
+	margin: 0.55rem 0 0;
+}
+
+body.atl-fullscreen-open {
+	overflow: hidden;
 }
 
 .atl-inspector {

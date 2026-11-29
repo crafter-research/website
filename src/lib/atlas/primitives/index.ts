@@ -34,6 +34,7 @@ export const diagramParts = createParts(khipuDiagram, {
 			"focusCord",
 			"fit",
 			"zoomBy",
+			"exportPng",
 			"describeCord",
 			"getSummary",
 		],

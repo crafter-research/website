@@ -7,7 +7,13 @@ import {
 	nearestInDirection,
 	prepareAnnouncements,
 } from "@ui-sdk/core";
-import { type DiagramHandle, engineFor, mountDiagram } from "../canvas";
+import {
+	type DiagramExportLabel,
+	type DiagramExportOptions,
+	type DiagramHandle,
+	engineFor,
+	mountDiagram,
+} from "../canvas";
 import { fetchKhipu, fetchLinks, fetchMeta, type KhipuRecord } from "../data";
 import {
 	type CordGeom,
@@ -78,6 +84,17 @@ function expandCid(id: string, cid: string): string {
 	return cid.includes(":") ? cid : `${id}:${cid}`;
 }
 
+function exportLabelOf(source: KhipuSource | null): DiagramExportLabel | null {
+	const id = source?.id ?? "";
+	if (id === "") return null;
+	const meta = (
+		source as unknown as { meta?: { investigator_num?: unknown } } | null
+	)?.meta;
+	const catalog =
+		typeof meta?.investigator_num === "string" ? meta.investigator_num : "";
+	return { id, catalog };
+}
+
 function emptyModel(): DiagramModel {
 	return layoutKhipu({ cords: [] }, {}, "schematic");
 }
@@ -117,6 +134,7 @@ export interface DiagramApi {
 	focusCord(value: unknown): boolean;
 	fit(): boolean;
 	zoomBy(factor: unknown): boolean;
+	exportPng(options?: DiagramExportOptions): Promise<Blob>;
 	select(cid: unknown): boolean;
 	handleKey(event: KeyboardEvent): boolean;
 	cordItems(): { value: string; label: string }[];
@@ -268,6 +286,7 @@ export const khipuDiagram = definePrimitive({
 				overlays: overlaysState(),
 				selected: state().selected,
 				compact: context.options().compact === true,
+				exportLabel: exportLabelOf(record),
 				onSelect: (cid) => {
 					select(cid, "pointer");
 				},
@@ -329,6 +348,7 @@ export const khipuDiagram = definePrimitive({
 			}
 			const fitted = engine?.fit();
 			if (fitted) change("viewport", fitted, { reason: "fit" });
+			engine?.setExportLabel(exportLabelOf(record));
 			change("cords", model.cords.length, { reason: "load" });
 			change("knots", model.knots.length, { reason: "load" });
 			renderInspector();
@@ -779,6 +799,10 @@ export const khipuDiagram = definePrimitive({
 			focusCord,
 			fit,
 			zoomBy,
+			exportPng: (options?: DiagramExportOptions) =>
+				engine == null
+					? Promise.reject(new Error("The diagram is not mounted."))
+					: engine.exportPng(options),
 			select: (cid: unknown) =>
 				select(
 					typeof cid === "string" ? expandCid(state().id, cid) : null,
@@ -800,6 +824,7 @@ export const khipuDiagram = definePrimitive({
 			"focusCord",
 			"fit",
 			"zoomBy",
+			"exportPng",
 		],
 		items: (api) => api.cordItems(),
 	},
