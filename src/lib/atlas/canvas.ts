@@ -16,7 +16,7 @@ import { type ColorBand, type ThemeColors, themeColors } from "./palette";
 
 const NS = "http://www.w3.org/2000/svg";
 const SVG_ENGINE_LIMIT = 400;
-const MAX_ZOOM = 40;
+const MAX_ZOOM = 200;
 
 export interface DiagramViewport {
 	x: number;
@@ -394,7 +394,7 @@ abstract class BaseEngine implements DiagramHandle {
 		const boxWidth = Math.max(0.001, box.right - box.left);
 		const boxHeight = Math.max(0.001, box.bottom - box.top);
 		const zoom = clampZoom(
-			Math.min(width / boxWidth, height / boxHeight) * 0.94,
+			Math.min(40, Math.min(width / boxWidth, height / boxHeight) * 0.94),
 		);
 		this.view = {
 			zoom,

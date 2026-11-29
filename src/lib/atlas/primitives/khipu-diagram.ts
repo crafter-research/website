@@ -189,6 +189,8 @@ export const khipuDiagram = definePrimitive({
 		const viewport = createViewport(context, {
 			key: "viewport",
 			surface: () => context.element("surface"),
+			minZoom: () => 0.05,
+			maxZoom: () => 200,
 			set: (value, details) =>
 				change("viewport", value, {
 					reason: details.reason,
