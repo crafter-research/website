@@ -7,9 +7,10 @@
 	},
 	"scripts": {
 		"dev": "portless crafter-research astro dev",
-		"build": "bun run check:projects && astro build",
-		"check": "bun run check:projects && astro check && biome check src/components src/data src/i18n src/lib src/pages src/styles/global.css scripts package.json",
+		"build": "bun run check:projects && bun run check:atlas && astro build",
+		"check": "bun run check:projects && bun run check:atlas && astro check && biome check src/components src/data src/i18n src/lib src/pages src/styles/global.css scripts package.json",
 		"check:projects": "bun scripts/validate-projects.ts",
+		"check:atlas": "bun scripts/validate-atlas-data.ts",
 		"preview": "astro preview",
 		"astro": "astro"
 	},
