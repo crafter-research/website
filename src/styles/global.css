@@ -4760,6 +4760,38 @@ body {
 	margin-top: 0.5rem;
 }
 
+.file-chip {
+	align-items: center;
+	background: var(--color-panel);
+	border: 1px solid var(--color-border);
+	border-radius: 6px;
+	color: var(--color-text);
+	display: inline-flex;
+	font-family: var(--font-mono);
+	font-size: 0.84em;
+	gap: 0.35em;
+	line-height: 1.35;
+	padding: 0.08em 0.45em 0.1em 0.36em;
+	text-decoration: none;
+	transition:
+		border-color 0.15s ease,
+		color 0.15s ease;
+	vertical-align: baseline;
+}
+
+.file-chip:hover,
+.file-chip:focus-visible {
+	border-color: var(--color-accent);
+	color: var(--color-accent);
+	text-decoration: none;
+}
+
+.file-chip svg {
+	flex-shrink: 0;
+	height: 0.95em;
+	width: 0.95em;
+}
+
 /* ── Khipu Atlas ─────────────────────────────────────────────────────────────
    Editorial scientific dossier: hairline instruments, mono coordinates, and a
    precision-textile blueprint plate. Every value is a token so the light and
