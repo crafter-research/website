@@ -4744,7 +4744,9 @@ body {
 	margin: 0 0 2rem;
 }
 
-.research-hero img {
+.research-hero img,
+.research-figure img {
+	border: 1px solid var(--color-border);
 	border-radius: 14px;
 	display: block;
 	height: auto;

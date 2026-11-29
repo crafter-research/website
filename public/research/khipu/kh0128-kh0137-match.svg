@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 544" role="img" aria-label="Matched 10-cord section of KH0128 and KH0137">
 <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#cfe7d2" stroke-opacity="0.055" stroke-width="1"/></pattern></defs>
-<rect width="880" height="544" rx="12" fill="#07100d"/>
-<rect width="880" height="544" rx="12" fill="url(#grid)"/>
-<rect x="0.5" y="0.5" width="879" height="543" rx="12" fill="none" stroke="#cfe7d2" stroke-opacity="0.18"/>
+<rect width="880" height="544" fill="#0b1510"/>
+<rect width="880" height="544" fill="url(#grid)"/>
 <text x="28" y="34" fill="#8da093" font-family="Geist Mono, ui-monospace, monospace" font-size="11" letter-spacing="1.2">KH0128 · VA16148 · BERLIN 1904 (ICA-PISCO) · p37 to p52</text>
 <text x="852" y="34" text-anchor="end" fill="#6fd3c1" font-family="Geist Mono, ui-monospace, monospace" font-size="11" letter-spacing="1.2">10/10 EXACT · Z = 27.04</text>
 <rect x="215" y="58" width="452" height="444" rx="6" fill="#6fd3c1" fill-opacity="0.05" stroke="#6fd3c1" stroke-opacity="0.24" stroke-dasharray="3 3"/>

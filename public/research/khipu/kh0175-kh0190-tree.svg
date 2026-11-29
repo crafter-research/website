@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 272" role="img" aria-label="Two-level cord and subsidiary match between KH0175 and KH0190">
-<rect width="820" height="272" rx="12" fill="#07100d"/>
-<rect x="0.5" y="0.5" width="819" height="271" rx="12" fill="none" stroke="#cfe7d2" stroke-opacity="0.18"/>
+<rect width="820" height="272" fill="#0b1510"/>
 <text x="36" y="32" fill="#eef4ec" font-family="Geist Mono, ui-monospace, monospace" font-size="12" font-weight="600">KH0175 · VA16138B</text>
 <text x="36" y="48" fill="#8da093" font-family="Geist Mono, ui-monospace, monospace" font-size="10">Berlin 1904 · 35 pendants, 18 subsidiaries</text>
 <line x1="36" y1="76" x2="362" y2="76" stroke="#8da093" stroke-opacity="0.55" stroke-width="2"/>
