@@ -2241,13 +2241,26 @@ ui-menu-content:not(:defined) {
 .research-prose h2,
 .research-prose h3 {
 	color: var(--color-text);
-	font-size: 1.125rem;
-	font-weight: 500;
+	font-weight: 600;
 	letter-spacing: -0.025em;
-	line-height: 1.75;
 	margin-top: 2.5rem;
 	scroll-margin-top: calc(var(--header-height) + 2rem);
 	text-wrap: balance;
+}
+
+.research-prose h2 {
+	font-size: 1.32rem;
+	line-height: 1.35;
+}
+
+.research-prose h3 {
+	font-size: 1.08rem;
+	line-height: 1.45;
+}
+
+.research-prose strong {
+	color: var(--color-text);
+	font-weight: 500;
 }
 
 .research-prose h2 .heading-anchor,
@@ -3310,6 +3323,60 @@ body {
 		border-color 160ms ease,
 		filter 160ms ease,
 		opacity 160ms ease;
+}
+
+.note-row.has-cover {
+	align-items: center;
+	gap: 1.25rem;
+	grid-template-columns: 12.5rem minmax(0, 1fr);
+	padding: 1.15rem 0;
+}
+
+.note-row-cover {
+	aspect-ratio: 16 / 10;
+	background: var(--color-panel);
+	border: 1px solid var(--color-border);
+	border-radius: 9px;
+	display: block;
+	overflow: hidden;
+	width: 100%;
+}
+
+.note-row-cover picture {
+	display: block;
+	height: 100%;
+	width: 100%;
+}
+
+.note-row-cover img {
+	display: block;
+	height: 100%;
+	object-fit: cover;
+	transition: transform 220ms ease-out;
+	width: 100%;
+}
+
+.note-row.has-cover:is(:hover, :focus-visible) .note-row-cover img {
+	transform: scale(1.03);
+}
+
+.note-row-body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	min-width: 0;
+}
+
+@media (max-width: 640px) {
+	.note-row.has-cover {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.note-row-cover img {
+		transition: none;
+	}
 }
 
 .note-row::before {

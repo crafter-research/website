@@ -107,6 +107,8 @@ const sync = (mode: ThemeMode) => {
 	if (group != null) group.value = mode;
 };
 
+applyTheme(readTheme());
+
 if (group != null) {
 	void customElements
 		.whenDefined("ui-menu-radio-group")

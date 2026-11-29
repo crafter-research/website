@@ -27,6 +27,34 @@ const projects =
 				),
 			].sort()
 		: [];
+
+const covers: Record<string, { dark: string; light: string; alt: string }> = {
+	"khipu-corpus-audit": {
+		dark: "/research/khipu/kh0128-kh0137-match.svg",
+		light: "/research/khipu/kh0128-kh0137-match-light.svg",
+		alt: "KH0128 and KH0137 ten-cord alignment diagram",
+	},
+	"khipu-colour-legend": {
+		dark: "/research/khipu/kh0326.svg",
+		light: "/research/khipu/kh0326-light.svg",
+		alt: "KH0326 khipu cord diagram",
+	},
+	"muniscan-http-sample": {
+		dark: "/research/covers/muniscan-http-sample-dark.svg",
+		light: "/research/covers/muniscan-http-sample-light.svg",
+		alt: "100 municipal HTTP sample matrix",
+	},
+	muniscan: {
+		dark: "/research/covers/muniscan-dark.svg",
+		light: "/research/covers/muniscan-light.svg",
+		alt: "Muniscan completeness guard and census counts",
+	},
+	"measuring-legal-retrieval": {
+		dark: "/research/covers/legal-retrieval-dark.svg",
+		light: "/research/covers/legal-retrieval-light.svg",
+		alt: "Hybrid RRF retrieval diagram over 21,244 legal norms",
+	},
+};
 ---
 
 <main class="research-log-index">
@@ -56,22 +84,44 @@ const projects =
 	<section class="research-log-feed" aria-label={t(`${type}.title`)}>
 		{entries.map(({ entry, untranslated }) => {
 				const d = entry.data;
+				const cover = type === "research" ? covers[d.urlSlug] : undefined;
 				const meta =
 					type === "research" && "status" in d
 						? `${d.status} / ${fmtDate(d.date, lang)} / ${d.project}`
 						: fmtDate(d.date, lang);
 				return (
-					<a href={tp(`/${type}/${d.urlSlug}`)} class="note-row" data-project={type === "research" && "project" in d ? d.project : undefined}>
-						<div>
-							<strong>{d.title}</strong>
-							<span>
-								{meta}
-								{untranslated && (
-									<em class="untranslated-badge"> · {untranslatedLabel}</em>
-								)}
+					<a
+						href={tp(`/${type}/${d.urlSlug}`)}
+						class:list={["note-row", cover && "has-cover"]}
+						data-project={type === "research" && "project" in d ? d.project : undefined}
+					>
+						{cover && (
+							<span class="note-row-cover" aria-hidden="true">
+								<picture data-theme-picture>
+									<source media="(prefers-color-scheme: dark)" srcset={cover.dark} />
+									<img
+										src={cover.light}
+										data-dark-src={cover.dark}
+										data-light-src={cover.light}
+										alt=""
+										loading="lazy"
+										decoding="async"
+									/>
+								</picture>
 							</span>
+						)}
+						<div class="note-row-body">
+							<div>
+								<strong>{d.title}</strong>
+								<span>
+									{meta}
+									{untranslated && (
+										<em class="untranslated-badge"> · {untranslatedLabel}</em>
+									)}
+								</span>
+							</div>
+							<p>{d.description}</p>
 						</div>
-						<p>{d.description}</p>
 					</a>
 				);
 			})}

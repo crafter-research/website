@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 272" role="img" aria-label="Two-level cord and subsidiary match between KH0175 and KH0190">
+<rect width="820" height="272" fill="#f9fdfb"/>
+<text x="36" y="32" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="12" font-weight="600">KH0175 · VA16138B</text>
+<text x="36" y="48" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="10">Berlin 1904 · 35 pendants, 18 subsidiaries</text>
+<line x1="36" y1="76" x2="362" y2="76" stroke="#34463c" stroke-opacity="0.45" stroke-width="2"/>
+<text x="52" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p1</text>
+<line x1="52" y1="76" x2="52" y2="165.1" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="52" y1="76" x2="52" y2="165.1" stroke="#f4f4f4" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="52.0" cy="115.2" r="3.8" fill="#f9fdfb" stroke="#07100d" stroke-width="1.5"/>
+<text x="52" y="181.1" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">1</text>
+<path d="M 52 96 Q 73 96 73 110 L 73 151.0" fill="none" stroke="#0f7a69" stroke-opacity="0.48" stroke-width="5.2" stroke-linecap="round"/>
+<path d="M 52 96 Q 73 96 73 110 L 73 151.0" fill="none" stroke="#f4f4f4" stroke-width="2.6" stroke-linecap="round"/>
+<circle cx="73.0" cy="112.5" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="67.9" y="123.5" width="10.2" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="70.5" y="131.2" width="5.0" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="61" y="155.0" width="24" height="17" rx="8.5" fill="#ffffff" stroke="#0f7a69" stroke-width="1.15"/>
+<text x="73" y="167.0" text-anchor="middle" fill="#0f7a69" font-family="Geist Mono, ui-monospace, monospace" font-size="10" font-weight="600">20</text>
+<text x="73" y="182.0" text-anchor="middle" fill="#0f7a69" font-family="Geist Mono, ui-monospace, monospace" font-size="9">p1s1</text>
+<text x="100" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p2</text>
+<line x1="100" y1="76" x2="100" y2="136.8" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="100" y1="76" x2="100" y2="136.8" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="100.0" cy="99.0" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="95.8" y="110.2" width="8.4" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<circle cx="100.0" cy="124.6" r="3.8" fill="#f9fdfb" stroke="#07100d" stroke-width="1.5"/>
+<text x="100" y="152.8" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">17</text>
+<text x="148" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p3</text>
+<line x1="148" y1="76" x2="148" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="148" y1="76" x2="148" y2="130.0" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="148.0" cy="99.0" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="143.8" y="108.9" width="8.4" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="148" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">16</text>
+<text x="196" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p4</text>
+<line x1="196" y1="76" x2="196" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="196" y1="76" x2="196" y2="130.0" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="196.0" cy="100.3" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="191.8" y="111.6" width="8.4" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="196" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">16</text>
+<text x="244" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p5</text>
+<line x1="244" y1="76" x2="244" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="244" y1="76" x2="244" y2="130.0" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="244.0" cy="100.3" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="238.9" y="110.2" width="10.2" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="244" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">18</text>
+<text x="292" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p6</text>
+<line x1="292" y1="76" x2="292" y2="142.2" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="292" y1="76" x2="292" y2="142.2" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="292.0" cy="100.3" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="289.5" y="111.6" width="5.0" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="292" y="158.2" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">12</text>
+<text x="340" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p7</text>
+<line x1="340" y1="76" x2="340" y2="138.1" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="340" y1="76" x2="340" y2="138.1" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="340.0" cy="99.0" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="335.8" y="113.0" width="8.4" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="340" y="154.1" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">16</text>
+<line x1="410.0" y1="22" x2="410.0" y2="238" stroke="#173f31" stroke-opacity="0.16" stroke-dasharray="3 4"/>
+<text x="442" y="32" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="12" font-weight="600">KH0190 · VA16145(B)</text>
+<text x="442" y="48" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="10">Berlin 1904 · 13 pendants, 2 subsidiaries</text>
+<line x1="442" y1="76" x2="768" y2="76" stroke="#34463c" stroke-opacity="0.45" stroke-width="2"/>
+<text x="458" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p2</text>
+<line x1="458" y1="76" x2="458" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="458" y1="76" x2="458" y2="130.0" stroke="#f4f4f4" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="458.0" cy="108.4" r="3.8" fill="#f9fdfb" stroke="#07100d" stroke-width="1.5"/>
+<text x="458" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">1</text>
+<path d="M 458 96 Q 479 96 479 110 L 479 142.0" fill="none" stroke="#0f7a69" stroke-opacity="0.48" stroke-width="5.2" stroke-linecap="round"/>
+<path d="M 458 96 Q 479 96 479 110 L 479 142.0" fill="none" stroke="#f4f4f4" stroke-width="2.6" stroke-linecap="round"/>
+<circle cx="479.0" cy="103.7" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="473.9" y="113.6" width="10.2" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="476.5" y="120.2" width="5.0" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="467" y="146.0" width="24" height="17" rx="8.5" fill="#ffffff" stroke="#0f7a69" stroke-width="1.15"/>
+<text x="479" y="158.0" text-anchor="middle" fill="#0f7a69" font-family="Geist Mono, ui-monospace, monospace" font-size="10" font-weight="600">20</text>
+<text x="479" y="173.0" text-anchor="middle" fill="#0f7a69" font-family="Geist Mono, ui-monospace, monospace" font-size="9">p2s1</text>
+<text x="506" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p3</text>
+<line x1="506" y1="76" x2="506" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="506" y1="76" x2="506" y2="130.0" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="506.0" cy="86.8" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="501.8" y="99.5" width="8.4" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<circle cx="506.0" cy="111.1" r="3.8" fill="#f9fdfb" stroke="#07100d" stroke-width="1.5"/>
+<text x="506" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">17</text>
+<text x="554" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p4</text>
+<line x1="554" y1="76" x2="554" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="554" y1="76" x2="554" y2="130.0" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="554.0" cy="86.8" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="549.8" y="98.1" width="8.4" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="554" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">16</text>
+<text x="602" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p5</text>
+<line x1="602" y1="76" x2="602" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="602" y1="76" x2="602" y2="130.0" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="602.0" cy="86.8" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="597.8" y="98.1" width="8.4" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="602" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">16</text>
+<text x="650" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p6</text>
+<line x1="650" y1="76" x2="650" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="650" y1="76" x2="650" y2="130.0" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="650.0" cy="85.5" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="644.9" y="98.1" width="10.2" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="650" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">18</text>
+<text x="698" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p7</text>
+<line x1="698" y1="76" x2="698" y2="131.3" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="698" y1="76" x2="698" y2="131.3" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="698.0" cy="86.8" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="695.5" y="99.5" width="5.0" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="698" y="147.3" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">12</text>
+<text x="746" y="68" text-anchor="middle" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="9.5">p8</text>
+<line x1="746" y1="76" x2="746" y2="130.0" stroke="#07100d" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
+<line x1="746" y1="76" x2="746" y2="130.0" stroke="#7d512d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="746.0" cy="88.2" r="2.7" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<rect x="741.8" y="98.1" width="8.4" height="4.4" rx="2" fill="#07100d" stroke="#f9fdfb" stroke-width="0.9"/>
+<text x="746" y="146.0" text-anchor="middle" fill="#07100d" font-family="Geist Mono, ui-monospace, monospace" font-size="11" font-weight="600">16</text>
+<text x="28" y="258" fill="#617369" font-family="Geist Mono, ui-monospace, monospace" font-size="10">White pendant (1) with white subsidiary (20), followed by six brown pendants (17, 16, 16, 18, 12, 16)</text>
+</svg>
