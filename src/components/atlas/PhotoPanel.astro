@@ -1,0 +1,227 @@
+---
+import { isHttpsUrl, type PhotoInfo } from "../../lib/atlas/data";
+
+interface Props {
+	id: string;
+	museum: string;
+	photo: PhotoInfo | null;
+}
+
+const { id, museum, photo } = Astro.props;
+const imageUrl = photo && isHttpsUrl(photo.image_url) ? photo.image_url : null;
+const sourceUrl =
+	photo && isHttpsUrl(photo.source_url) ? photo.source_url : null;
+const licenseUrl =
+	photo && isHttpsUrl(photo.license_url) ? photo.license_url : null;
+const caption = `Khipu ${id}, ${museum}`;
+---
+
+<aside class="pp" aria-labelledby={`photo-title-${id}`}>
+	<header class="pp-head">
+		<p class="pp-kicker">Museum record</p>
+		<h2 id={`photo-title-${id}`}>
+			{photo ? "Catalog photograph" : "No photograph"}
+		</h2>
+	</header>
+
+	{photo && imageUrl ? (
+		<>
+			<figure class="pp-figure" data-photo-figure>
+				<img
+					src={imageUrl}
+					alt={caption}
+					loading="lazy"
+					decoding="async"
+					referrerpolicy="no-referrer"
+					width={photo.width || undefined}
+					height={photo.height || undefined}
+					data-photo-image
+				/>
+				<figcaption>{photo.credit}</figcaption>
+			</figure>
+			<div class="pp-fallback" data-photo-fallback hidden>
+				<p>The photograph could not be loaded from the museum host.</p>
+				{sourceUrl && (
+					<a href={sourceUrl} target="_blank" rel="noreferrer noopener">
+						Open the catalogue record ↗
+					</a>
+				)}
+			</div>
+		</>
+	) : (
+		<div class="pp-empty">
+			<p>
+				{photo
+					? "A photograph is catalogued for this khipu, but its image URL did not pass validation."
+					: "No verified photograph is included for this khipu in the current export."}
+			</p>
+			{sourceUrl && (
+				<a href={sourceUrl} target="_blank" rel="noreferrer noopener">
+					Open the catalogue record ↗
+				</a>
+			)}
+		</div>
+	)}
+
+	{photo && (
+		<dl class="pp-facts">
+			<div>
+				<dt>Accession</dt>
+				<dd><code>{photo.accession || "-"}</code></dd>
+			</div>
+			<div>
+				<dt>Credit</dt>
+				<dd>{photo.credit || "-"}</dd>
+			</div>
+			<div>
+				<dt>License</dt>
+				<dd>
+					{licenseUrl ? (
+						<a href={licenseUrl} target="_blank" rel="noreferrer noopener">{photo.license}</a>
+					) : (
+						photo.license || "-"
+					)}
+				</dd>
+			</div>
+			<div>
+				<dt>Museum</dt>
+				<dd>{museum}</dd>
+			</div>
+		</dl>
+	)}
+</aside>
+
+<script>
+const image = document.querySelector<HTMLImageElement>("[data-photo-image]");
+const figure = document.querySelector<HTMLElement>("[data-photo-figure]");
+const fallback = document.querySelector<HTMLElement>("[data-photo-fallback]");
+const showFallback = () => {
+	if (figure) figure.hidden = true;
+	if (fallback) fallback.hidden = false;
+};
+if (image) {
+	image.addEventListener("error", showFallback, { once: true });
+	if (image.complete && image.naturalWidth === 0) showFallback();
+}
+</script>
+
+<style>
+.pp {
+	border: 1px solid var(--color-border);
+	display: grid;
+	gap: 0;
+}
+
+.pp-head {
+	border-bottom: 1px solid var(--color-border);
+	padding: 0.9rem 1rem;
+}
+
+.pp-kicker {
+	color: var(--color-muted);
+	font-family: var(--font-mono);
+	font-size: 0.62rem;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+.pp-head h2 {
+	font-size: 0.98rem;
+	font-weight: 600;
+	margin-top: 0.25rem;
+}
+
+.pp-figure {
+	background: color-mix(in srgb, var(--color-text) 4%, transparent);
+	margin: 0;
+}
+
+.pp-figure img {
+	display: block;
+	height: auto;
+	max-height: 22rem;
+	object-fit: contain;
+	width: 100%;
+}
+
+.pp-figure figcaption {
+	border-top: 1px solid var(--color-border);
+	color: var(--color-muted);
+	font-family: var(--font-mono);
+	font-size: 0.64rem;
+	line-height: 1.45;
+	padding: 0.55rem 0.9rem;
+}
+
+.pp-figure[hidden],
+.pp-fallback[hidden] {
+	display: none;
+}
+
+.pp-fallback,
+.pp-empty {
+	display: grid;
+	gap: 0.5rem;
+	padding: 1.4rem 1rem;
+}
+
+.pp-fallback p,
+.pp-empty p {
+	color: var(--color-muted-strong);
+	font-size: 0.8rem;
+	line-height: 1.55;
+}
+
+.pp-fallback a,
+.pp-empty a {
+	color: var(--color-accent);
+	font-family: var(--font-mono);
+	font-size: 0.7rem;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.pp-facts {
+	border-top: 1px solid var(--color-border);
+	display: grid;
+	gap: 1px;
+	margin: 0;
+}
+
+.pp-facts > div {
+	display: grid;
+	gap: 0.15rem;
+	padding: 0.55rem 0.9rem;
+}
+
+.pp-facts > div + div {
+	border-top: 1px solid var(--color-border);
+}
+
+.pp-facts dt {
+	color: var(--color-muted);
+	font-family: var(--font-mono);
+	font-size: 0.6rem;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.pp-facts dd {
+	color: var(--color-muted-strong);
+	font-size: 0.78rem;
+	line-height: 1.45;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.pp-facts code {
+	font-family: var(--font-mono);
+	font-size: 0.74rem;
+}
+
+.pp-facts a {
+	color: var(--color-accent);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+</style>

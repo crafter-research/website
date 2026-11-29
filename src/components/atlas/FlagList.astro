@@ -1,0 +1,222 @@
+---
+import type { AtlasMeta, DiscRow, FlagRow } from "../../lib/atlas/data";
+import { severityRank } from "../../lib/atlas/data";
+
+interface Props {
+	mode: "disc" | "flags";
+	disc?: DiscRow[];
+	flags?: FlagRow[];
+	meta: AtlasMeta;
+	id: string;
+}
+
+const { mode, disc = [], flags = [], meta, id } = Astro.props;
+const orderedFlags = [...flags].sort(
+	(a, b) => severityRank(b[2]) - severityRank(a[2]),
+);
+const label = (flag: string) => {
+	const index = meta.flags.indexOf(flag);
+	return (index >= 0 ? meta.flags[index] : flag).replaceAll("_", " ");
+};
+const display = (value: string | number | null) =>
+	value == null ? "-" : String(value);
+---
+
+{mode === "disc" ? (
+	disc.length === 0 ? (
+		<p class="fl-empty">No discrepancies recorded between sources for {id}.</p>
+	) : (
+		<div class="fl-scroll">
+			<table class="fl-table">
+				<thead>
+					<tr>
+						<th scope="col">Cord</th>
+						<th scope="col">Field</th>
+						<th scope="col">OKR</th>
+						<th scope="col">KFG</th>
+						<th scope="col">Kind</th>
+					</tr>
+				</thead>
+				<tbody>
+					{disc.map(([cord, field, okr, kfg, kind]) => (
+						<tr>
+							<td><code>{cord}</code></td>
+							<td class="fl-field">{field}</td>
+							<td class="fl-value">{display(okr)}</td>
+							<td class="fl-value">{display(kfg)}</td>
+							<td><span class:list={["fl-kind", `is-${kind}`]}>{kind.replaceAll("_", " ")}</span></td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	)
+) : (
+	orderedFlags.length === 0 ? (
+		<p class="fl-empty">No quality flags recorded for {id}.</p>
+	) : (
+		<ul class="fl-list">
+			{orderedFlags.map(([entity, flag, severity, detail]) => (
+				<li class:list={["fl-row", `is-${severity}`]}>
+					<div class="fl-row-head">
+						<span class="fl-sev">{severity}</span>
+						<strong>{label(flag)}</strong>
+						<code>{entity}</code>
+					</div>
+					<p>{detail}</p>
+				</li>
+			))}
+		</ul>
+	)
+)}
+
+<style>
+.fl-empty {
+	border: 1px dashed var(--color-border);
+	color: var(--color-muted);
+	font-size: 0.85rem;
+	padding: 1.4rem;
+}
+
+.fl-scroll {
+	overflow-x: auto;
+}
+
+.fl-table {
+	border-collapse: collapse;
+	font-size: 0.8rem;
+	width: 100%;
+}
+
+.fl-table th {
+	border-bottom: 1px solid var(--color-border);
+	color: var(--color-muted);
+	font-family: var(--font-mono);
+	font-size: 0.6rem;
+	font-weight: 500;
+	letter-spacing: 0.1em;
+	padding: 0.55rem 0.7rem;
+	text-align: left;
+	text-transform: uppercase;
+}
+
+.fl-table td {
+	border-bottom: 1px solid var(--color-border);
+	color: var(--color-muted-strong);
+	padding: 0.58rem 0.7rem;
+}
+
+.fl-table code {
+	color: var(--color-text);
+	font-family: var(--font-mono);
+	font-size: 0.76rem;
+}
+
+.fl-table td.fl-field {
+	color: var(--color-muted);
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+}
+
+.fl-value {
+	font-family: var(--font-mono);
+	font-size: 0.76rem;
+}
+
+.fl-kind {
+	border: 1px solid var(--color-border);
+	border-radius: 999px;
+	font-family: var(--font-mono);
+	font-size: 0.62rem;
+	padding: 0.12rem 0.45rem;
+	white-space: nowrap;
+}
+
+.fl-kind.is-differ {
+	border-color: var(--color-diff, #e07a68);
+	color: var(--color-diff, #e07a68);
+}
+
+.fl-kind.is-register_shift {
+	border-color: var(--color-shift, #d9a84f);
+	color: var(--color-shift, #d9a84f);
+}
+
+.fl-kind.is-missing {
+	border-style: dashed;
+	color: var(--color-muted);
+}
+
+.fl-list {
+	display: grid;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.fl-row {
+	border-bottom: 1px solid var(--color-border);
+	border-left: 2px solid var(--color-border);
+	padding: 0.7rem 0.85rem;
+}
+
+.fl-row.is-warn {
+	border-left-color: var(--color-shift, #d9a84f);
+}
+
+.fl-row.is-error {
+	border-left-color: var(--color-diff, #e07a68);
+}
+
+.fl-row.is-info {
+	border-left-color: color-mix(
+		in srgb,
+		var(--color-accent) 55%,
+		var(--color-border)
+	);
+}
+
+.fl-row-head {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.fl-row-head strong {
+	color: var(--color-text);
+	font-size: 0.84rem;
+	font-weight: 600;
+	text-transform: capitalize;
+}
+
+.fl-row-head code {
+	color: var(--color-accent);
+	font-family: var(--font-mono);
+	font-size: 0.7rem;
+	margin-left: auto;
+}
+
+.fl-sev {
+	border: 1px solid var(--color-border);
+	border-radius: 3px;
+	color: var(--color-muted);
+	font-family: var(--font-mono);
+	font-size: 0.58rem;
+	letter-spacing: 0.08em;
+	padding: 0.06rem 0.3rem;
+	text-transform: uppercase;
+}
+
+.fl-row.is-warn .fl-sev {
+	border-color: var(--color-shift, #d9a84f);
+	color: var(--color-shift, #d9a84f);
+}
+
+.fl-row p {
+	color: var(--color-muted-strong);
+	font-size: 0.8rem;
+	line-height: 1.55;
+	margin-top: 0.3rem;
+}
+</style>
