@@ -80,6 +80,7 @@ const pages: Card[] = [
 	{ file: "support-es", kicker: "Apoyar", title: "Ayúdanos a correr el próximo experimento.", sub: "Cómputo, acceso a datos y expertos. Cada resultado vuelve público." },
 	{ file: "research-en", kicker: "Research log", title: "Notes with artifacts.", sub: "Every note points to a dataset, eval, corpus, or run." },
 	{ file: "research-es", kicker: "Registro", title: "Notas con artefactos.", sub: "Cada nota apunta a un dataset, eval, corpus o corrida." },
+	{ file: "khipu", kicker: "Khipu (Quipu) Atlas · Open tier", title: "Every cord, measured and accounted for.", sub: "685 khipus reconciled across OKR, KFG, and AS1-AS9. 62,640 cords, 7,572 audited discrepancies, WebMCP ready." },
 ];
 
 const field = (fm: string, key: string) =>
@@ -105,6 +106,17 @@ for (const lang of readdirSync(join(ROOT, "src/content/research"))) {
 	}
 }
 
+const only = (process.env.OG_ONLY ?? "")
+	.split(",")
+	.map((s) => s.trim())
+	.filter(Boolean);
+const targets =
+	only.length === 0
+		? [...pages, ...posts]
+		: [...pages, ...posts].filter((c) =>
+				only.some((needle) => c.file === needle || c.file.includes(needle)),
+			);
+
 const knot = await renderKnot();
 const ab = (...args: string[]) => {
 	const r = spawnSync(process.env.AGENT_BROWSER ?? "agent-browser", args, { encoding: "utf8" });
@@ -112,7 +124,7 @@ const ab = (...args: string[]) => {
 };
 ab("open", "about:blank");
 ab("set", "viewport", "1200", "630");
-for (const card of [...pages, ...posts]) {
+for (const card of targets) {
 	const page = join(TMP, `${card.file.replace("/", "_")}.html`);
 	writeFileSync(page, html(card, knot, card.file.startsWith("research/")));
 	ab("open", `file://${page}`);

@@ -42,8 +42,9 @@ const ogLocales: Record<Lang, string> = {
 	pt: "pt_BR",
 	zh: "zh_CN",
 };
-const altLangs: Lang[] = ["en", "es", "pt", "zh"];
 const basePath = Astro.url.pathname.replace(/^\/(es|pt|zh)(?=\/|$)/, "") || "/";
+const englishOnly = basePath === "/khipu" || basePath.startsWith("/khipu/");
+const altLangs: Lang[] = englishOnly ? ["en"] : ["en", "es", "pt", "zh"];
 const alternates = altLangs.map((code) => ({
 	code,
 	href: new URL(
