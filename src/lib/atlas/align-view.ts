@@ -1,448 +1,325 @@
+import { type DiagramHandle, mountDiagram } from "./canvas";
 import {
-	type Cord,
-	formatInt,
-	formatP,
-	formatScore,
-	type Khipu,
-	type KhipuLink,
-	linkKindLabel,
-	parseCords,
-} from "./data";
-import { clear, el, svgEl } from "./dom";
-import { type ColorBand, parseColorCode } from "./palette";
+	type DiagramModel,
+	defaultMode,
+	type KhipuSource,
+	layoutKhipu,
+} from "./diagram";
+import { themeColors } from "./palette";
 
-export interface AlignedColumn {
+export interface CompareSide {
+	id: string;
+	source: KhipuSource;
+	title?: string;
+	provenance?: string | null;
+}
+
+export interface CompareLinkInput {
+	label?: string | null;
+	test?: string | null;
+	z?: number | null;
+	pFwer?: number | null;
+	note?: string | null;
+	pairs?: readonly (readonly string[])[];
+}
+
+export interface AlignedPair {
 	index: number;
-	cidA: string;
-	cidB: string;
-	valA: number | null;
-	valB: number | null;
-	colorA: string;
-	colorB: string;
-	lenA: number | null;
-	lenB: number | null;
-	deltaLen: number | null;
-	type: string;
-	match: boolean;
+	aCid: string;
+	bCid: string;
+	aLabel: string;
+	bLabel: string;
+	note: string;
+}
+
+export interface AlignedRow {
+	index: number;
+	a: string;
+	b: string;
+	label: string;
+	test: string;
+	z: number | null;
+	pFwer: number | null;
+	note: string;
 }
 
 export interface AlignedView {
-	columns: AlignedColumn[];
-	link: KhipuLink;
-	mirrored: boolean;
-	a: Khipu;
-	b: Khipu;
-	matched: number;
-	declared: number;
+	a: { side: CompareSide; model: DiagramModel };
+	b: { side: CompareSide; model: DiagramModel };
+	pairs: AlignedPair[];
+	rows: AlignedRow[];
+	coverage: number;
+	aligned: boolean;
 }
 
-function value(cord: Cord | undefined): number | null {
-	if (!cord) return null;
-	return cord.v ?? cord.v_okr ?? cord.v_kfg;
+export function expandCid(id: string, cid: string): string {
+	if (cid.includes(":")) return cid;
+	return `${id}:${cid}`;
 }
 
-function formatValue(input: number | null): string {
-	if (input == null) return "-";
-	return Number.isInteger(input) ? formatInt(input) : String(input);
-}
-
-function colorLabel(cord: Cord): string {
-	const okr = cord.col_okr;
-	const kfg = cord.col_kfg;
-	if (okr == null && kfg == null) return "unrecorded";
-	if (okr == null) return kfg ?? "unrecorded";
-	if (kfg == null) return okr;
-	return okr === kfg ? okr : `${okr}/${kfg}`;
+function shortCid(cid: string): string {
+	const index = cid.indexOf(":");
+	return index < 0 ? cid : cid.slice(index + 1);
 }
 
 export function buildAlignedView(
-	khipuA: Khipu,
-	khipuB: Khipu,
-	link: KhipuLink,
+	a: CompareSide,
+	b: CompareSide,
+	link: CompareLinkInput | null,
+	palette: Record<string, string> = {},
 ): AlignedView {
-	const cordsA = new Map(parseCords(khipuA).map((cord) => [cord.cid, cord]));
-	const cordsB = new Map(parseCords(khipuB).map((cord) => [cord.cid, cord]));
-	const columns: AlignedColumn[] = [];
-	const swapped = khipuA.id === link.b && khipuB.id === link.a;
-	for (const [left, right, type] of link.pairs) {
-		const cidA = swapped ? right : left;
-		const cidB = swapped ? left : right;
-		const cordA = cordsA.get(cidA);
-		const cordB = cordsB.get(cidB);
-		if (!cordA || !cordB) continue;
-		const lenA = cordA.len;
-		const lenB = cordB.len;
-		columns.push({
-			index: columns.length,
-			cidA,
-			cidB,
-			valA: value(cordA),
-			valB: value(cordB),
-			colorA: colorLabel(cordA),
-			colorB: colorLabel(cordB),
-			lenA,
-			lenB,
-			deltaLen: lenA != null && lenB != null ? lenB - lenA : null,
-			type,
-			match: value(cordA) != null && value(cordA) === value(cordB),
+	const modelA = layoutKhipu(a.source, palette, defaultMode(a.source));
+	const modelB = layoutKhipu(b.source, palette, defaultMode(b.source));
+	const pairs: AlignedPair[] = [];
+	const seen = new Set<string>();
+	for (const pair of link?.pairs ?? []) {
+		if (pair.length < 2) continue;
+		const aCid = expandCid(a.id, pair[0]);
+		const bCid = expandCid(b.id, pair[1]);
+		if (!modelA.byCid.has(aCid) || !modelB.byCid.has(bCid)) continue;
+		const key = `${aCid}|${bCid}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		pairs.push({
+			index: pairs.length,
+			aCid,
+			bCid,
+			aLabel: shortCid(aCid),
+			bLabel: shortCid(bCid),
+			note: typeof pair[2] === "string" ? pair[2] : "",
 		});
 	}
-	const visualOrder = (cord: Cord | undefined): number => {
-		if (!cord) return 0;
-		const parent = cord.parent ? cordsA.get(cord.parent) : undefined;
-		if (parent) return (parent.pos ?? parent.seq) + 0.001 * (cord.seq + 1);
-		return cord.pos ?? cord.seq;
-	};
-	columns.sort(
-		(a, b) => visualOrder(cordsA.get(a.cidA)) - visualOrder(cordsA.get(b.cidA)),
-	);
+	const rows: AlignedRow[] = pairs.map((pair) => ({
+		index: pair.index,
+		a: pair.aLabel,
+		b: pair.bLabel,
+		label: link?.label ?? "candidate",
+		test: link?.test ?? "-",
+		z: typeof link?.z === "number" ? link.z : null,
+		pFwer: typeof link?.pFwer === "number" ? link.pFwer : null,
+		note: link?.note ?? pair.note,
+	}));
+	const attachedA = modelA.attached.length;
 	return {
-		columns,
-		link,
-		mirrored: link.orient === "reverse",
-		a: khipuA,
-		b: khipuB,
-		matched: columns.length,
-		declared: link.pairs.length,
+		a: { side: a, model: modelA },
+		b: { side: b, model: modelB },
+		pairs,
+		rows,
+		coverage: attachedA > 0 ? pairs.length / attachedA : 0,
+		aligned: pairs.length > 0,
 	};
 }
 
-function drawSwatch(
-	parent: SVGElement,
-	bands: ColorBand[],
-	x: number,
-	y: number,
-	width: number,
-	height: number,
-) {
-	if (bands.length === 1) {
-		parent.append(
-			svgEl("rect", {
-				x,
-				y,
-				width,
-				height,
-				rx: 1,
-				fill: bands[0].hex,
-				stroke: "currentColor",
-				"stroke-opacity": 0.25,
-				"stroke-width": 0.5,
-			}),
-		);
-		return;
-	}
-	const slice = width / bands.length;
-	bands.forEach((band, index) => {
-		parent.append(
-			svgEl("rect", {
-				x: x + slice * index,
-				y,
-				width: slice,
-				height,
-				fill: band.hex,
-			}),
-		);
+export interface AlignmentHandle {
+	redraw(): void;
+	destroy(): void;
+	element: HTMLElement;
+}
+
+function label(text: string, className: string): HTMLElement {
+	const node = document.createElement("span");
+	node.className = className;
+	node.textContent = text;
+	return node;
+}
+
+export function renderAlignment(
+	host: HTMLElement,
+	view: AlignedView,
+): AlignmentHandle {
+	host.textContent = "";
+	const colors = themeColors();
+	const wrap = document.createElement("div");
+	wrap.className = "atl-align";
+	Object.assign(wrap.style, {
+		position: "relative",
+		display: "grid",
+		gridTemplateColumns: "1fr 120px 1fr",
+		gap: "0",
+		alignItems: "stretch",
 	});
+
+	const panelA = document.createElement("div");
+	panelA.style.position = "relative";
+	panelA.style.minHeight = "320px";
+	const panelB = document.createElement("div");
+	panelB.style.position = "relative";
+	panelB.style.minHeight = "320px";
+	const middle = document.createElement("div");
+	middle.setAttribute("aria-hidden", "true");
+
+	const headA = label(view.a.side.title ?? view.a.side.id, "atl-align__title");
+	const headB = label(view.b.side.title ?? view.b.side.id, "atl-align__title");
+	headA.style.position = "absolute";
+	headA.style.inset = "0 auto auto 0";
+	headA.style.zIndex = "2";
+	headB.style.position = "absolute";
+	headB.style.inset = "0 auto auto 0";
+	headB.style.zIndex = "2";
+	panelA.appendChild(headA);
+	panelB.appendChild(headB);
+
+	wrap.append(panelA, middle, panelB);
+	host.appendChild(wrap);
+
+	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	svg.setAttribute("aria-hidden", "true");
+	Object.assign(svg.style, {
+		position: "absolute",
+		inset: "0",
+		width: "100%",
+		height: "100%",
+		pointerEvents: "none",
+		zIndex: "3",
+	});
+	wrap.appendChild(svg);
+
+	const handleA: DiagramHandle = mountDiagram(panelA, view.a.model, {
+		interactive: false,
+		compact: true,
+	});
+	const handleB: DiagramHandle = mountDiagram(panelB, view.b.model, {
+		interactive: false,
+		compact: true,
+	});
+
+	const draw = () => {
+		const box = wrap.getBoundingClientRect();
+		svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+		svg.textContent = "";
+		const boxA = panelA.getBoundingClientRect();
+		const boxB = panelB.getBoundingClientRect();
+		for (const pair of view.pairs) {
+			const geomA = view.a.model.byCid.get(pair.aCid);
+			const geomB = view.b.model.byCid.get(pair.bCid);
+			if (!geomA || !geomB) continue;
+			const from = handleA.toScreen({
+				x: (geomA.anchor.left + geomA.anchor.right) / 2,
+				y: (geomA.anchor.top + geomA.anchor.bottom) / 2,
+			});
+			const to = handleB.toScreen({
+				x: (geomB.anchor.left + geomB.anchor.right) / 2,
+				y: (geomB.anchor.top + geomB.anchor.bottom) / 2,
+			});
+			const x1 = from.x + (boxA.left - box.left);
+			const y1 = from.y + (boxA.top - box.top);
+			const x2 = to.x + (boxB.left - box.left);
+			const y2 = to.y + (boxB.top - box.top);
+			const path = document.createElementNS(
+				"http://www.w3.org/2000/svg",
+				"path",
+			);
+			const mid = (x1 + x2) / 2;
+			path.setAttribute(
+				"d",
+				`M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`,
+			);
+			path.setAttribute("fill", "none");
+			path.setAttribute("stroke", colors.link);
+			path.setAttribute("stroke-width", "1");
+			path.setAttribute("stroke-opacity", "0.55");
+			path.setAttribute("vector-effect", "non-scaling-stroke");
+			path.dataset.pair = String(pair.index);
+			svg.appendChild(path);
+		}
+	};
+
+	const frame = requestAnimationFrame(draw);
+	const observer = new ResizeObserver(() => draw());
+	observer.observe(wrap);
+
+	return {
+		element: wrap,
+		redraw: draw,
+		destroy: () => {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+			handleA.destroy();
+			handleB.destroy();
+			wrap.remove();
+		},
+	};
+}
+
+function cell(text: string, className?: string): HTMLTableCellElement {
+	const node = document.createElement("td");
+	if (className) node.className = className;
+	node.textContent = text;
+	return node;
+}
+
+export function renderPairTable(host: HTMLElement, view: AlignedView): void {
+	host.textContent = "";
+	const table = document.createElement("table");
+	table.className = "atl-pairs";
+	const head = document.createElement("thead");
+	const headRow = document.createElement("tr");
+	for (const name of [
+		view.a.side.id,
+		view.b.side.id,
+		"Label",
+		"Test",
+		"z",
+		"p FWER",
+		"Note",
+	]) {
+		const th = document.createElement("th");
+		th.scope = "col";
+		th.textContent = name;
+		headRow.appendChild(th);
+	}
+	head.appendChild(headRow);
+	const body = document.createElement("tbody");
+	if (view.rows.length === 0) {
+		const row = document.createElement("tr");
+		const td = cell(
+			"No cord pairs recorded for this link.",
+			"atl-pairs__empty",
+		);
+		td.colSpan = 7;
+		row.appendChild(td);
+		body.appendChild(row);
+	}
+	for (const row of view.rows) {
+		const tr = document.createElement("tr");
+		tr.appendChild(cell(row.a, "atl-pairs__cid"));
+		tr.appendChild(cell(row.b, "atl-pairs__cid"));
+		tr.appendChild(cell(row.label));
+		tr.appendChild(cell(row.test));
+		tr.appendChild(cell(row.z == null ? "-" : row.z.toFixed(2)));
+		tr.appendChild(cell(row.pFwer == null ? "-" : row.pFwer.toFixed(4)));
+		tr.appendChild(cell(row.note || "-", "atl-pairs__note"));
+		body.appendChild(tr);
+	}
+	table.append(head, body);
+	host.appendChild(table);
+}
+
+export function renderLinkSummary(host: HTMLElement, view: AlignedView): void {
+	host.textContent = "";
+	const list = document.createElement("dl");
+	list.className = "atl-link-summary";
+	const entries: [string, string][] = [
+		["Pair", `${view.a.side.id} ⇄ ${view.b.side.id}`],
+		[
+			"Aligned cords",
+			`${view.pairs.length} of ${view.a.model.attached.length} attached`,
+		],
+		["Coverage", `${Math.round(view.coverage * 100)}%`],
+	];
+	for (const [term, value] of entries) {
+		const dt = document.createElement("dt");
+		dt.textContent = term;
+		const dd = document.createElement("dd");
+		dd.textContent = value;
+		list.append(dt, dd);
+	}
+	host.appendChild(list);
 }
 
 export function renderAlignedDiagram(
 	host: HTMLElement,
 	view: AlignedView,
-	palette: Record<string, string>,
-): void {
-	clear(host);
-	const columns = view.columns;
-	if (columns.length === 0) {
-		host.append(
-			el("p", {
-				class: "compare-empty",
-				text: "This link has no cord pairs recorded, so there is nothing to align.",
-			}),
-		);
-		return;
-	}
-	const columnsPerRow = Math.max(1, columns.length);
-	const columnWidth = 78;
-	const labelWidth = 96;
-	const chartWidth = labelWidth + columnsPerRow * columnWidth + 24;
-	const topPad = 52;
-	const khipuHeight = 236;
-	const bandGap = 104;
-	const bottomPad = 44;
-	const chartHeight = topPad + khipuHeight * 2 + bandGap + bottomPad;
-	const maxLength = Math.max(
-		...columns.map((column) => Math.max(column.lenA ?? 0, column.lenB ?? 0)),
-		1,
-	);
-	const lengthScale = (value: number | null) =>
-		value == null
-			? khipuHeight * 0.62
-			: Math.max(26, (value / maxLength) * khipuHeight * 0.78);
-
-	const svg = svgEl("svg", {
-		class: "align-svg",
-		viewBox: `0 0 ${chartWidth} ${chartHeight}`,
-		role: "img",
-		"aria-label": `Aligned cords between ${view.a.id} and ${view.b.id}`,
-	});
-	const style = svgEl("style");
-	style.textContent = `
-		.align-svg { color: var(--color-muted); font-family: var(--font-mono); }
-		.align-svg text { fill: var(--color-muted-strong); font-size: 10px; }
-		.align-svg .align-id { fill: var(--color-text); font-size: 11px; font-weight: 600; }
-		.align-svg .align-caption { fill: var(--color-muted); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; }
-		.align-svg .align-value { fill: var(--color-text); font-size: 10px; }
-		.align-svg .align-link { fill: var(--color-accent); font-size: 9px; }
-		.align-svg .align-band { fill: color-mix(in srgb, var(--color-accent) 9%, transparent); }
-		.align-svg .align-band-line { stroke: color-mix(in srgb, var(--color-accent) 55%, transparent); stroke-dasharray: 2 3; }
-		.align-svg .align-primary { stroke: var(--color-muted-strong); }
-		.align-svg .align-cord { stroke-width: 2.4; }
-		.align-svg .align-missing { stroke-dasharray: 3 3; }
-		.align-svg .align-mirror { fill: var(--color-accent); }
-	`;
-	svg.append(style);
-
-	const yA = topPad + 26;
-	const yB = yA + khipuHeight + bandGap;
-	const center = (index: number) =>
-		labelWidth + index * columnWidth + columnWidth / 2;
-
-	svg.append(
-		svgEl("text", { x: 8, y: 18, class: "align-caption", text: "Cord A" }),
-		svgEl("text", { x: 8, y: 34, class: "align-id", text: view.a.id }),
-		svgEl("text", { x: 8, y: yB + 18, class: "align-caption", text: "Cord B" }),
-		svgEl("text", { x: 8, y: yB + 34, class: "align-id", text: view.b.id }),
-	);
-	if (view.mirrored) {
-		const mirrorLabel = svgEl("text", {
-			x: chartWidth - 12,
-			y: 18,
-			"text-anchor": "end",
-			class: "align-mirror",
-			text: "B mirrored · reverse orientation",
-		});
-		svg.append(mirrorLabel);
-	}
-
-	svg.append(
-		svgEl("line", {
-			x1: labelWidth,
-			y1: yA,
-			x2: chartWidth - 12,
-			y2: yA,
-			class: "align-primary",
-			"stroke-width": 1.4,
-		}),
-		svgEl("line", {
-			x1: labelWidth,
-			y1: yB,
-			x2: chartWidth - 12,
-			y2: yB,
-			class: "align-primary",
-			"stroke-width": 1.4,
-		}),
-	);
-
-	columns.forEach((column, index) => {
-		const x = center(index);
-		const bandsA = parseColorCode(column.colorA, palette);
-		const bandsB = parseColorCode(column.colorB, palette);
-		const heightA = lengthScale(column.lenA);
-		const heightB = lengthScale(column.lenB);
-		const endA = yA + heightA;
-		const endB = yB + heightB;
-
-		const group = svgEl("g");
-		const bandTop = endA + 24;
-		const bandBottom = yB - 30;
-		const connector = svgEl("path", {
-			d: `M ${x - 4} ${bandTop} C ${x - 4} ${bandTop + 18}, ${x - 4} ${bandBottom - 18}, ${x - 4} ${bandBottom} L ${x + 4} ${bandBottom} C ${x + 4} ${bandBottom - 18}, ${x + 4} ${bandTop + 18}, ${x + 4} ${bandTop} Z`,
-			class: "align-band",
-		});
-		group.append(connector);
-		group.append(
-			svgEl("line", {
-				x1: x,
-				y1: bandTop,
-				x2: x,
-				y2: bandBottom,
-				class: "align-band-line",
-			}),
-		);
-
-		const cordLine = (
-			x0: number,
-			y0: number,
-			x1: number,
-			y1: number,
-			bands: ColorBand[],
-			missing: boolean,
-		) => {
-			const slice = (y1 - y0) / Math.max(1, bands.length);
-			bands.forEach((band, bandIndex) => {
-				if (y1 !== y0) {
-					group.append(
-						svgEl("line", {
-							x1: x0,
-							y1: y0 + slice * bandIndex,
-							x2: x1,
-							y2: y0 + slice * (bandIndex + 1),
-							stroke: band.hex,
-							class: missing ? "align-cord align-missing" : "align-cord",
-						}),
-					);
-				} else {
-					group.append(
-						svgEl("rect", {
-							x: x0,
-							y: y0,
-							width: 2.4,
-							height: Math.max(12, bands.length),
-							fill: band.hex,
-						}),
-					);
-				}
-			});
-			group.append(
-				svgEl("circle", {
-					cx: x1,
-					cy: y1,
-					r: 2.2,
-					fill: bands[0].hex,
-					stroke: "currentColor",
-					"stroke-opacity": 0.4,
-					"stroke-width": 0.6,
-				}),
-			);
-			group.append(
-				svgEl("title", {
-					text: `${view.a.id} ${column.cidA} ↔ ${view.b.id} ${column.cidB} · ${column.type}`,
-				}),
-			);
-		};
-
-		cordLine(x, yA, x, endA, bandsA, column.lenA == null);
-		cordLine(x, yB, x, endB, bandsB, column.lenB == null);
-
-		group.append(
-			svgEl("text", {
-				x,
-				y: yA - 8,
-				"text-anchor": "middle",
-				class: "align-caption",
-				text: column.cidA,
-			}),
-			svgEl("text", {
-				x,
-				y: endA + 16,
-				"text-anchor": "middle",
-				class: "align-value",
-				text: formatValue(column.valA),
-			}),
-			svgEl("text", {
-				x,
-				y: yB - 10,
-				"text-anchor": "middle",
-				class: "align-caption",
-				text: column.cidB,
-			}),
-			svgEl("text", {
-				x,
-				y: endB + 16,
-				"text-anchor": "middle",
-				class: "align-value",
-				text: formatValue(column.valB),
-			}),
-		);
-		drawSwatch(group, bandsA, x - 12, yA + 10, 4, 10);
-		drawSwatch(group, bandsB, x - 12, yB + 10, 4, 10);
-		svg.append(group);
-	});
-
-	host.append(svg);
-}
-
-export function renderCompareTable(host: HTMLElement, view: AlignedView): void {
-	clear(host);
-	if (view.columns.length === 0) {
-		host.append(
-			el("p", {
-				class: "compare-empty",
-				text: "No cord pairs recorded for this link.",
-			}),
-		);
-		return;
-	}
-	const table = el("table", { class: "compare-table" });
-	const thead = el("thead");
-	const headRow = el("tr");
-	for (const label of [
-		"Cord A",
-		"Cord B",
-		"Value A",
-		"Value B",
-		"Δ length",
-		"Color A / B",
-		"Match",
-	]) {
-		headRow.append(el("th", { scope: "col", text: label }));
-	}
-	thead.append(headRow);
-	const tbody = el("tbody");
-	for (const column of view.columns) {
-		const row = el("tr", column.match ? { class: "is-match" } : {});
-		row.append(
-			el("td", {}, [el("code", { text: column.cidA })]),
-			el("td", {}, [el("code", { text: column.cidB })]),
-			el("td", { class: "num", text: formatValue(column.valA) }),
-			el("td", { class: "num", text: formatValue(column.valB) }),
-			el("td", {
-				class: "num",
-				text:
-					column.deltaLen == null
-						? "-"
-						: `${column.deltaLen > 0 ? "+" : ""}${column.deltaLen.toFixed(1)} cm`,
-			}),
-			el("td", {}, [
-				el("span", {
-					class: "color-pair",
-					text: `${column.colorA} / ${column.colorB}`,
-				}),
-			]),
-			el("td", { class: "match-cell" }, [
-				el("span", {
-					class: column.match ? "match-pill is-match" : "match-pill",
-					text: column.match ? "equal" : column.type.replaceAll("_", " "),
-				}),
-			]),
-		);
-		tbody.append(row);
-	}
-	table.append(thead, tbody);
-	host.append(table);
-}
-
-export function renderLinkSummary(host: HTMLElement, view: AlignedView): void {
-	clear(host);
-	const link = view.link;
-	const dl = el("dl", { class: "link-facts" });
-	const add = (label: string, text: string) => {
-		dl.append(el("dt", { text: label }), el("dd", { text }));
-	};
-	add("Relation", `${linkKindLabel(link.kind)} · ${link.cls}`);
-	add(
-		"Orientation",
-		view.mirrored
-			? "B mirrored (reverse)"
-			: link.orient === "undirected"
-				? "Undirected"
-				: "Forward",
-	);
-	add("Score", formatScore(link.score));
-	add("p / q", `${formatP(link.p)} / ${formatP(link.q)}`);
-	add("p (FWER)", formatP(link.p_fwer));
-	add("Pairs", `${view.matched} of ${view.declared} resolved`);
-	if (link.citation) add("Citation", link.citation);
-	if (link.evidence) add("Evidence", link.evidence);
-	host.append(dl);
+): AlignmentHandle {
+	return renderAlignment(host, view);
 }

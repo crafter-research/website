@@ -6,14 +6,15 @@ export interface ColorBand {
 export interface ThemeColors {
 	dark: boolean;
 	bg: string;
+	panel: string;
 	text: string;
 	muted: string;
-	mutedStrong: string;
-	border: string;
-	accent: string;
-	surface: string;
-	diff: string;
+	hair: string;
+	signal: string;
+	disc: string;
 	shift: string;
+	link: string;
+	grid: string;
 	single: string;
 }
 
@@ -40,6 +41,10 @@ export function parseColorCode(
 		code: part,
 		hex: palette[part] ?? palette[part.toUpperCase()] ?? FALLBACK_HEX,
 	}));
+}
+
+export function bandHex(bands: ColorBand[]): string {
+	return bands.length > 0 ? bands[0].hex : FALLBACK_HEX;
 }
 
 export function colorGradient(bands: ColorBand[]): string {
@@ -85,26 +90,50 @@ function cssVar(name: string, fallback: string): string {
 	return value || fallback;
 }
 
+const DARK = {
+	bg: "#07100d",
+	panel: "rgba(15,28,23,0.7)",
+	text: "#eef4ec",
+	muted: "#8da093",
+	hair: "rgba(207,231,210,0.18)",
+	signal: "#9fd7c0",
+	disc: "#e07a68",
+	shift: "#d9a84f",
+	link: "#5fb3a1",
+	grid: "rgba(207,231,210,0.08)",
+	single: "#7f9188",
+};
+
+const LIGHT = {
+	bg: "#f6fbf8",
+	panel: "rgba(255,255,255,0.82)",
+	text: "#07100d",
+	muted: "#617369",
+	hair: "rgba(23,63,49,0.16)",
+	signal: "#24523f",
+	disc: "#a8322d",
+	shift: "#8a6410",
+	link: "#1f6d5c",
+	grid: "rgba(23,63,49,0.08)",
+	single: "#83938a",
+};
+
 export function themeColors(): ThemeColors {
 	const dark = effectiveTheme() === "dark";
+	const base = dark ? DARK : LIGHT;
 	return {
 		dark,
-		bg: cssVar("--color-bg", dark ? "#07100d" : "#f6fbf8"),
-		text: cssVar("--color-text", dark ? "#eef4ec" : "#07100d"),
-		muted: cssVar("--color-muted", dark ? "#8da093" : "#617369"),
-		mutedStrong: cssVar("--color-muted-strong", dark ? "#bac9bd" : "#34463c"),
-		border: cssVar(
-			"--color-border",
-			dark ? "rgba(207,231,210,0.18)" : "rgba(23,63,49,0.16)",
-		),
-		accent: cssVar("--color-accent", dark ? "#cfe7d2" : "#24523f"),
-		surface: cssVar(
-			"--color-panel",
-			dark ? "rgba(15,28,23,0.7)" : "rgba(255,255,255,0.82)",
-		),
-		diff: dark ? "#e07a68" : "#a8322d",
-		shift: dark ? "#d9a84f" : "#8a6410",
-		single: dark ? "#7f9188" : "#83938a",
+		bg: cssVar("--atl-bg", base.bg),
+		panel: cssVar("--atl-panel", base.panel),
+		text: cssVar("--atl-text", base.text),
+		muted: cssVar("--atl-muted", base.muted),
+		hair: cssVar("--atl-hair", base.hair),
+		signal: cssVar("--atl-signal", base.signal),
+		disc: cssVar("--atl-disc", base.disc),
+		shift: cssVar("--atl-shift", base.shift),
+		link: cssVar("--atl-link", base.link),
+		grid: cssVar("--atl-grid", base.grid),
+		single: base.single,
 	};
 }
 

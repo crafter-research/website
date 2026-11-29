@@ -1,1179 +1,1209 @@
 import {
-	type DiscRow,
-	type FlagRow,
-	formatCm,
-	formatInt,
-	type Khipu,
-	knotGlyphKind,
-	parseDisc,
-	parseFlags,
-} from "./data";
-import type { CordGeom, DiagramModel, KnotGeom } from "./diagram";
-import { clamp, clear, el, setText, svgEl } from "./dom";
+	type CordGeom,
+	type DiagramModel,
+	type KnotGeom,
+	pointAt,
+} from "./diagram";
 import {
 	type DiffClass,
-	initialOverlayState,
-	type OverlayData,
+	defaultOverlays,
+	type LinkMark,
+	OVERLAY_NAMES,
 	type OverlayState,
+	type SpacingRow,
 } from "./overlays";
-import {
-	type ColorBand,
-	colorGradientX,
-	onThemeChange,
-	parseColorCode,
-	themeColors,
-} from "./palette";
+import { type ColorBand, type ThemeColors, themeColors } from "./palette";
 
-export interface DiagramOptions {
-	khipu: Khipu;
-	overlays: OverlayData;
-	palette: Record<string, string>;
-	layoutMs?: number;
+const NS = "http://www.w3.org/2000/svg";
+const SVG_ENGINE_LIMIT = 400;
+const MAX_ZOOM = 40;
+
+export interface DiagramViewport {
+	x: number;
+	y: number;
+	zoom: number;
+}
+
+export interface DiagramRenderOptions {
+	overlays?: Partial<OverlayState>;
+	selected?: string | null;
+	compact?: boolean;
+	interactive?: boolean;
+	onSelect?: (cid: string | null) => void;
+	diffByCid?: Map<string, DiffClass>;
+	linkByCid?: Map<string, LinkMark>;
+	spacings?: SpacingRow[];
 }
 
 export interface DiagramHandle {
-	setOverlayState(state: OverlayState): void;
-	fit(): void;
-	destroy(): void;
 	readonly engine: "svg" | "canvas";
+	readonly container: HTMLElement;
+	setModel(model: DiagramModel): void;
+	setOverlays(overlays: OverlayState): void;
+	setSelected(cid: string | null): void;
+	setAuxiliary(data: {
+		diffByCid?: Map<string, DiffClass>;
+		linkByCid?: Map<string, LinkMark>;
+		spacings?: SpacingRow[];
+	}): void;
+	setViewport(viewport: DiagramViewport): void;
+	viewport(): DiagramViewport;
+	fit(): DiagramViewport;
+	zoomBy(factor: number, at?: { x: number; y: number }): DiagramViewport;
+	pointOf(cid: string): { x: number; y: number } | null;
+	toScreen(point: { x: number; y: number }): { x: number; y: number };
+	toCanvas(clientX: number, clientY: number): { x: number; y: number };
+	bounds(): { left: number; top: number; right: number; bottom: number };
+	size(): { width: number; height: number };
+	destroy(): void;
 }
 
-interface Transform {
-	scale: number;
-	cx: number;
-	cy: number;
+interface Auxiliary {
+	diffByCid: Map<string, DiffClass>;
+	linkByCid: Map<string, LinkMark>;
+	spacings: SpacingRow[];
 }
 
-const GRID_CM = 6;
+function el<K extends keyof SVGElementTagNameMap>(
+	tag: K,
+	attrs: Record<string, string | number | undefined>,
+): SVGElementTagNameMap[K] {
+	const node = document.createElementNS(NS, tag);
+	for (const [name, value] of Object.entries(attrs)) {
+		if (value == null) continue;
+		node.setAttribute(name, String(value));
+	}
+	return node;
+}
+
+function round(value: number): string {
+	return String(Math.round(value * 1000) / 1000);
+}
+
+function pathOf(pts: readonly [number, number][]): string {
+	const parts: string[] = [];
+	pts.forEach((point, index) => {
+		parts.push(
+			`${index === 0 ? "M" : "L"}${round(point[0])} ${round(point[1])}`,
+		);
+	});
+	return parts.join(" ");
+}
+
+function polylineLength(pts: readonly [number, number][]): number {
+	let total = 0;
+	for (let i = 1; i < pts.length; i++) {
+		total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+	}
+	return total;
+}
+
+export function slicePolyline(
+	pts: readonly [number, number][],
+	start: number,
+	end: number,
+): [number, number][] {
+	const copy = pts.map((point): [number, number] => [point[0], point[1]]);
+	if (pts.length < 2) return copy;
+	const total = polylineLength(pts);
+	if (total <= 0) return copy;
+	const from = Math.max(0, Math.min(1, start)) * total;
+	const to = Math.max(0, Math.min(1, end)) * total;
+	const out: [number, number][] = [];
+	let walked = 0;
+	for (let i = 1; i < pts.length; i++) {
+		const segment = Math.hypot(
+			pts[i][0] - pts[i - 1][0],
+			pts[i][1] - pts[i - 1][1],
+		);
+		const segmentStart = walked;
+		const segmentEnd = walked + segment;
+		if (segment > 0 && segmentEnd >= from && segmentStart <= to) {
+			const t0 = Math.max(0, (from - segmentStart) / segment);
+			const t1 = Math.min(1, (to - segmentStart) / segment);
+			const at = (t: number): [number, number] => [
+				pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t,
+				pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t,
+			];
+			if (out.length === 0) out.push(at(t0));
+			out.push(at(t1));
+		}
+		walked = segmentEnd;
+	}
+	if (out.length >= 2) return out;
+	return out.length === 1 ? [out[0], out[0]] : [];
+}
+
+function knotScreenSize(knot: KnotGeom): { radius: number; barWidth: number } {
+	if (knot.kind === "ring") return { radius: 3.2, barWidth: 0 };
+	if (knot.kind === "bar") {
+		const turns = Math.min(4, Math.max(1, knot.turns ?? 1));
+		return { radius: 0, barWidth: Math.min(4.2, 2.2 + turns * 0.5) };
+	}
+	return { radius: 2.2, barWidth: 0 };
+}
+
+function cordWidth(geom: CordGeom): number {
+	if (geom.kind === "top") return 1.2;
+	if (geom.depth >= 3) return 0.7;
+	return 1;
+}
+
+function clampZoom(zoom: number): number {
+	return Math.min(MAX_ZOOM, Math.max(0.05, zoom));
+}
+
+const VALUE_LABEL_LIMIT = 120;
+
+interface ValueLabel {
+	text: string;
+	x: number;
+	y: number;
+	dir: -1 | 1;
+}
+
+function valueLabels(model: DiagramModel): ValueLabel[] {
+	const labels: ValueLabel[] = [];
+	for (const geom of model.cords) {
+		if (geom.depth !== 1 || geom.value == null) continue;
+		if (geom.kind !== "pendant" && geom.kind !== "top") continue;
+		const end = geom.pts[geom.pts.length - 1];
+		labels.push({
+			text: Number.isInteger(geom.value)
+				? String(geom.value)
+				: geom.value.toFixed(1),
+			x: end[0],
+			y: end[1],
+			dir: geom.dir,
+		});
+	}
+	return labels.sort((a, b) => a.x - b.x);
+}
+
+function showsValueLabels(model: DiagramModel, zoom: number): boolean {
+	if (model.cords.length > VALUE_LABEL_LIMIT) return false;
+	return model.mode === "schematic" || zoom >= 1.6;
+}
+
+function mergeOverlays(
+	overlays: Partial<OverlayState> | undefined,
+): OverlayState {
+	const state = defaultOverlays();
+	if (overlays == null) return state;
+	for (const name of OVERLAY_NAMES) {
+		const value = overlays[name];
+		if (typeof value === "boolean") state[name] = value;
+	}
+	return state;
+}
 
 function distanceToSegment(
-	px: number,
-	py: number,
-	x1: number,
-	y1: number,
-	x2: number,
-	y2: number,
+	geom: CordGeom,
+	point: { x: number; y: number },
 ): number {
-	const dx = x2 - x1;
-	const dy = y2 - y1;
-	const lengthSq = dx * dx + dy * dy;
-	if (lengthSq === 0) return Math.hypot(px - x1, py - y1);
-	let t = ((px - x1) * dx + (py - y1) * dy) / lengthSq;
-	t = Math.max(0, Math.min(1, t));
-	return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-}
-
-function bandSegments(bands: ColorBand[]): ColorBand[] {
-	if (bands.length === 1) return bands;
-	return [...bands, ...bands];
-}
-
-function formatValue(value: number | null | undefined): string {
-	if (value == null) return "-";
-	return Number.isInteger(value) ? formatInt(value) : String(value);
-}
-
-function buildGrid(model: DiagramModel): Map<string, number[]> {
-	const grid = new Map<string, number[]>();
-	const insert = (key: string, index: number) => {
-		const bucket = grid.get(key);
-		if (bucket) {
-			if (bucket[bucket.length - 1] !== index) bucket.push(index);
-		} else {
-			grid.set(key, [index]);
-		}
-	};
-	model.cords.forEach((cord, index) => {
-		const length = Math.hypot(cord.x1 - cord.x0, cord.y1 - cord.y0);
-		const steps = Math.max(2, Math.min(24, Math.ceil(length / 2)));
-		for (let step = 0; step <= steps; step++) {
-			const t = step / steps;
-			const x = cord.x0 + (cord.x1 - cord.x0) * t;
-			const y = cord.y0 + (cord.y1 - cord.y0) * t;
-			insert(`${Math.floor(x / GRID_CM)}:${Math.floor(y / GRID_CM)}`, index);
-		}
-	});
-	return grid;
-}
-
-function hitTest(
-	model: DiagramModel,
-	grid: Map<string, number[]>,
-	x: number,
-	y: number,
-	tolerance: number,
-): number | null {
-	const gx = Math.floor(x / GRID_CM);
-	const gy = Math.floor(y / GRID_CM);
-	let best: number | null = null;
-	let bestDistance = tolerance;
-	for (let ix = gx - 1; ix <= gx + 1; ix++) {
-		for (let iy = gy - 1; iy <= gy + 1; iy++) {
-			const bucket = grid.get(`${ix}:${iy}`);
-			if (!bucket) continue;
-			for (const index of bucket) {
-				const cord = model.cords[index];
-				const distance = distanceToSegment(
-					x,
-					y,
-					cord.x0,
-					cord.y0,
-					cord.x1,
-					cord.y1,
-				);
-				if (distance < bestDistance) {
-					bestDistance = distance;
-					best = index;
-				}
-			}
-		}
+	let best = Number.POSITIVE_INFINITY;
+	for (let i = 1; i < geom.pts.length; i++) {
+		const [x1, y1] = geom.pts[i - 1];
+		const [x2, y2] = geom.pts[i];
+		const dx = x2 - x1;
+		const dy = y2 - y1;
+		const lengthSquared = dx * dx + dy * dy;
+		const t =
+			lengthSquared === 0
+				? 0
+				: Math.max(
+						0,
+						Math.min(
+							1,
+							((point.x - x1) * dx + (point.y - y1) * dy) / lengthSquared,
+						),
+					);
+		const distance = Math.hypot(
+			point.x - (x1 + t * dx),
+			point.y - (y1 + t * dy),
+		);
+		if (distance < best) best = distance;
 	}
 	return best;
 }
 
-interface DiffStyles {
-	differ: string;
-	register_shift: string;
-	single: string;
+function bandsAlong(
+	bands: ColorBand[],
+	x0: number,
+	x1: number,
+): { x0: number; x1: number; hex: string }[] {
+	if (bands.length <= 1) return [];
+	const span = x1 - x0;
+	return bands.map((band, index) => ({
+		x0: x0 + (span * index) / bands.length,
+		x1: x0 + (span * (index + 1)) / bands.length,
+		hex: band.hex,
+	}));
 }
 
-function diffStyle(
-	cls: DiffClass,
-	colors: DiffStyles,
-): { color: string; dash: boolean } {
-	if (cls === "differ") return { color: colors.differ, dash: false };
-	if (cls === "register_shift")
-		return { color: colors.register_shift, dash: false };
-	return { color: colors.single, dash: true };
-}
-
-function cordBands(
-	cord: CordGeom,
-	palette: Record<string, string>,
-): ColorBand[] {
-	const okr = cord.cord.col_okr;
-	const kfg = cord.cord.col_kfg;
-	if (okr == null && kfg == null) return cord.bands;
-	if (okr == null || kfg == null || okr === kfg) {
-		return parseColorCode(okr ?? kfg, palette);
-	}
-	return parseColorCode(`${okr}/${kfg}`, palette);
-}
-
-export function mountDiagram(
-	frame: HTMLElement,
-	model: DiagramModel,
-	options: DiagramOptions,
-): DiagramHandle {
-	const hostNode = frame.querySelector<HTMLElement>("[data-canvas]");
-	const tooltipNode = frame.querySelector<HTMLElement>("[data-tooltip]");
-	const status = frame.querySelector<HTMLElement>("[data-status]");
-	const renderMeta = frame.querySelector<HTMLElement>("[data-render-meta]");
-	if (!hostNode || !tooltipNode)
-		throw new Error("Diagram frame is missing its canvas or tooltip");
-	const host = hostNode;
-	const tooltip = tooltipNode;
-
-	const engine: "svg" | "canvas" = model.cords.length > 400 ? "canvas" : "svg";
-	const overlayState: OverlayState = initialOverlayState();
-	const grid = buildGrid(model);
-	const discByCid = new Map<string, DiscRow[]>();
-	for (const disc of parseDisc(options.khipu)) {
-		const list = discByCid.get(disc[0]) ?? [];
-		list.push(disc);
-		discByCid.set(disc[0], list);
-	}
-	const flagsByEntity = new Map<string, FlagRow[]>();
-	for (const flag of parseFlags(options.khipu)) {
-		const list = flagsByEntity.get(flag[0]) ?? [];
-		list.push(flag);
-		flagsByEntity.set(flag[0], list);
-	}
-
-	let width = Math.max(1, host.clientWidth);
-	let height = Math.max(1, host.clientHeight);
-	let transform: Transform = {
-		scale: 1,
-		cx: model.width / 2,
-		cy: model.height / 2,
-	};
-	let fitScale = 1;
-	let userZoomed = false;
-	let hoverIndex: number | null = null;
-	let selectedIndex: number | null = null;
-	let pinned = false;
-	let lastPointer = { x: 0, y: 0 };
-	let destroyed = false;
-	let dragging = false;
-	let dragged = false;
-	let dragStart = { x: 0, y: 0 };
-
-	const colors = themeColors();
-	const diffStyles: DiffStyles = {
-		differ: colors.diff,
-		register_shift: colors.shift,
-		single: colors.single,
-	};
-
-	const canvas =
-		engine === "canvas"
-			? el("canvas", { class: "diagram-canvas-el", "aria-hidden": "true" })
-			: null;
-	const ctx = canvas?.getContext("2d", { alpha: true }) ?? null;
-	const svg =
-		engine === "svg"
-			? svgEl("svg", {
-					class: "diagram-svg",
-					role: "img",
-					"aria-label": `${model.cordCount} cords`,
-				})
-			: null;
-	const svgGroup = svg ? svgEl("g") : null;
-	if (svg && svgGroup) {
-		svg.append(svgGroup);
-		host.append(svg);
-	}
-	if (canvas) host.append(canvas);
-
-	const orderedIndices = [...model.cords.keys()].sort((a, b) => {
-		const ca = model.cords[a];
-		const cb = model.cords[b];
-		return ca.x0 - cb.x0 || ca.y0 - cb.y0;
-	});
-
-	function toScreen(x: number, y: number): { x: number; y: number } {
-		return {
-			x: width / 2 + (x - transform.cx) * transform.scale,
-			y: height / 2 + (y - transform.cy) * transform.scale,
-		};
-	}
-
-	function toModel(x: number, y: number): { x: number; y: number } {
-		return {
-			x: transform.cx + (x - width / 2) / transform.scale,
-			y: transform.cy + (y - height / 2) / transform.scale,
-		};
-	}
-
-	function fit() {
-		width = Math.max(1, host.clientWidth);
-		height = Math.max(1, host.clientHeight);
-		fitScale = Math.min(width / model.width, height / model.height);
-		fitScale = Math.max(0.4, Math.min(48, fitScale));
-		transform = { scale: fitScale, cx: model.width / 2, cy: model.height / 2 };
-		userZoomed = false;
-		draw();
-	}
-
-	function clampTransform() {
-		const minScale = fitScale * 0.35;
-		const maxScale = Math.max(fitScale * 40, 60);
-		transform.scale = clamp(transform.scale, minScale, maxScale);
-		const marginX = model.width * 0.23;
-		const marginY = model.height * 0.23;
-		transform.cx = clamp(transform.cx, -marginX, model.width + marginX);
-		transform.cy = clamp(transform.cy, -marginY, model.height + marginY);
-	}
-
-	function zoomAt(factor: number, px: number, py: number) {
-		const before = toModel(px, py);
-		transform.scale *= factor;
-		clampTransform();
-		transform.cx = before.x - (px - width / 2) / transform.scale;
-		transform.cy = before.y - (py - height / 2) / transform.scale;
-		userZoomed = true;
-		clampTransform();
-		draw();
-	}
-
-	function resize() {
-		const nextWidth = Math.max(1, host.clientWidth);
-		const nextHeight = Math.max(1, host.clientHeight);
-		if (nextWidth === width && nextHeight === height) return;
-		width = nextWidth;
-		height = nextHeight;
-		if (!userZoomed) fit();
-		else {
-			clampTransform();
-			draw();
-		}
-	}
-
-	function drawPrimary(kind: "svg" | "canvas") {
-		const primary = model.primary;
-		const bands = bandSegments(primary.bands);
-		const widthPx = Math.max(1.2, 0.16 * transform.scale);
-		const backingPx = widthPx + 1.4;
-		if (kind === "svg" && svgGroup) {
-			svgGroup.append(
-				svgEl("line", {
-					x1: primary.x0,
-					y1: primary.y,
-					x2: primary.x1,
-					y2: primary.y,
-					stroke: colors.text,
-					"stroke-width": backingPx / transform.scale,
-					"stroke-linecap": "butt",
-					opacity: 0.16,
-				}),
-			);
-		} else if (ctx) {
-			ctx.globalAlpha = 0.16;
-			ctx.strokeStyle = colors.text;
-			ctx.lineWidth = backingPx / transform.scale;
-			ctx.beginPath();
-			ctx.moveTo(primary.x0, primary.y);
-			ctx.lineTo(primary.x1, primary.y);
-			ctx.stroke();
-			ctx.globalAlpha = 1;
-		}
-		const segmentWidth = (primary.x1 - primary.x0) / bands.length;
-		bands.forEach((band, index) => {
-			const x0 = primary.x0 + segmentWidth * index;
-			const x1 = x0 + segmentWidth;
-			if (kind === "svg" && svgGroup) {
-				svgGroup.append(
-					svgEl("line", {
-						x1: x0,
-						y1: primary.y,
-						x2: x1,
-						y2: primary.y,
-						stroke: band.hex,
-						"stroke-width": widthPx / transform.scale,
-						"stroke-linecap": "butt",
-					}),
-				);
-			} else if (ctx) {
-				ctx.strokeStyle = band.hex;
-				ctx.lineWidth = widthPx / transform.scale;
-				ctx.beginPath();
-				ctx.moveTo(x0, primary.y);
-				ctx.lineTo(x1, primary.y);
-				ctx.stroke();
+function subscribeTheme(callback: () => void): () => void {
+	if (typeof MutationObserver === "undefined") return () => {};
+	const observer = new MutationObserver((records) => {
+		for (const record of records) {
+			if (record.attributeName === "data-theme") {
+				callback();
+				return;
 			}
+		}
+	});
+	observer.observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ["data-theme"],
+	});
+	return () => observer.disconnect();
+}
+
+abstract class BaseEngine implements DiagramHandle {
+	abstract readonly engine: "svg" | "canvas";
+	readonly container: HTMLElement;
+	protected host: HTMLElement;
+	protected model: DiagramModel;
+	protected options: DiagramRenderOptions;
+	protected overlays: OverlayState;
+	protected aux: Auxiliary;
+	protected selected: string | null;
+	protected view: DiagramViewport = { x: 0, y: 0, zoom: 1 };
+	protected colors: ThemeColors = themeColors();
+	protected observer: ResizeObserver | null = null;
+	protected themeOff: (() => void) | null = null;
+	protected destroyed = false;
+	protected onSelect?: (cid: string | null) => void;
+
+	constructor(
+		host: HTMLElement,
+		model: DiagramModel,
+		options: DiagramRenderOptions,
+	) {
+		this.host = host;
+		this.model = model;
+		this.options = options;
+		this.overlays = mergeOverlays(options.overlays);
+		this.selected = options.selected ?? null;
+		this.aux = {
+			diffByCid: options.diffByCid ?? new Map(),
+			linkByCid: options.linkByCid ?? new Map(),
+			spacings: options.spacings ?? [],
+		};
+		this.onSelect = options.onSelect;
+		this.container = document.createElement("div");
+		this.container.dataset.overlays = OVERLAY_NAMES.filter(
+			(name) => this.overlays[name],
+		).join(" ");
+		Object.assign(this.container.style, {
+			position: "relative",
+			width: "100%",
+			height: "100%",
+			overflow: "hidden",
+			touchAction: "none",
+			cursor: options.interactive === false ? "default" : "grab",
 		});
+		host.appendChild(this.container);
 	}
 
-	function cordSegments(
-		cord: CordGeom,
-	): { x0: number; y0: number; x1: number; y1: number; color: string }[] {
-		const bands = cordBands(cord, options.palette);
-		const segments = bands.length;
-		const out: {
-			x0: number;
-			y0: number;
-			x1: number;
-			y1: number;
-			color: string;
-		}[] = [];
-		const solid = cord.missingLength ? 0.85 : 1;
-		for (let index = 0; index < segments; index++) {
-			const start = (index / segments) * solid;
-			const end = ((index + 1) / segments) * solid;
-			out.push({
-				x0: cord.x0 + (cord.x1 - cord.x0) * start,
-				y0: cord.y0 + (cord.y1 - cord.y0) * start,
-				x1: cord.x0 + (cord.x1 - cord.x0) * end,
-				y1: cord.y0 + (cord.y1 - cord.y0) * end,
-				color: bands[index % bands.length].hex,
-			});
+	abstract render(): void;
+	abstract pointOf(cid: string): { x: number; y: number } | null;
+	protected abstract observeSize(): void;
+
+	size(): { width: number; height: number } {
+		const width = this.host.clientWidth || this.container.clientWidth || 720;
+		const height = this.host.clientHeight || this.container.clientHeight || 420;
+		return { width: Math.max(120, width), height: Math.max(120, height) };
+	}
+
+	bounds(): { left: number; top: number; right: number; bottom: number } {
+		const model = this.model;
+		const padX = model.empty ? 1 : Math.max(0.6, model.width * 0.04);
+		const padY = this.options.compact
+			? 0.6
+			: Math.max(0.8, model.height * 0.08);
+		return {
+			left: model.bbox.left - padX,
+			top: model.bbox.top - padY,
+			right: model.bbox.right + padX,
+			bottom: model.bbox.bottom + padY,
+		};
+	}
+
+	setModel(model: DiagramModel): void {
+		this.model = model;
+		this.render();
+	}
+
+	setOverlays(overlays: OverlayState): void {
+		this.overlays = overlays;
+		this.container.dataset.overlays = OVERLAY_NAMES.filter(
+			(name) => overlays[name],
+		).join(" ");
+		this.render();
+	}
+
+	setSelected(cid: string | null): void {
+		this.selected = cid;
+		this.render();
+	}
+
+	setAuxiliary(data: {
+		diffByCid?: Map<string, DiffClass>;
+		linkByCid?: Map<string, LinkMark>;
+		spacings?: SpacingRow[];
+	}): void {
+		this.aux = {
+			diffByCid: data.diffByCid ?? this.aux.diffByCid,
+			linkByCid: data.linkByCid ?? this.aux.linkByCid,
+			spacings: data.spacings ?? this.aux.spacings,
+		};
+		this.render();
+	}
+
+	viewport(): DiagramViewport {
+		return { ...this.view };
+	}
+
+	setViewport(viewport: DiagramViewport): void {
+		this.view = {
+			x: viewport.x,
+			y: viewport.y,
+			zoom: clampZoom(viewport.zoom),
+		};
+		this.render();
+	}
+
+	toScreen(point: { x: number; y: number }): { x: number; y: number } {
+		return {
+			x: (point.x - this.model.minX) * this.view.zoom + this.view.x,
+			y: (point.y - this.model.minY) * this.view.zoom + this.view.y,
+		};
+	}
+
+	toCanvas(clientX: number, clientY: number): { x: number; y: number } {
+		const box = this.container.getBoundingClientRect();
+		return {
+			x: (clientX - box.left - this.view.x) / this.view.zoom + this.model.minX,
+			y: (clientY - box.top - this.view.y) / this.view.zoom + this.model.minY,
+		};
+	}
+
+	fit(): DiagramViewport {
+		const box = this.bounds();
+		const { width, height } = this.size();
+		const boxWidth = Math.max(0.001, box.right - box.left);
+		const boxHeight = Math.max(0.001, box.bottom - box.top);
+		const zoom = clampZoom(
+			Math.min(width / boxWidth, height / boxHeight) * 0.94,
+		);
+		this.view = {
+			zoom,
+			x: width / 2 - (box.left + boxWidth / 2 - this.model.minX) * zoom,
+			y: height / 2 - (box.top + boxHeight / 2 - this.model.minY) * zoom,
+		};
+		this.render();
+		return { ...this.view };
+	}
+
+	zoomBy(factor: number, at?: { x: number; y: number }): DiagramViewport {
+		const { width, height } = this.size();
+		const anchor = at ?? { x: width / 2, y: height / 2 };
+		const zoom = clampZoom(this.view.zoom * factor);
+		const scale = zoom / this.view.zoom;
+		this.view = {
+			zoom,
+			x: anchor.x - (anchor.x - this.view.x) * scale,
+			y: anchor.y - (anchor.y - this.view.y) * scale,
+		};
+		this.render();
+		return { ...this.view };
+	}
+
+	protected refreshColors(): void {
+		this.colors = themeColors();
+	}
+
+	protected pick(
+		point: { x: number; y: number },
+		tolerance: number,
+	): string | null {
+		let best: { cid: string; distance: number } | null = null;
+		for (const geom of this.model.cords) {
+			const distance = distanceToSegment(geom, point);
+			if (distance <= tolerance && (best == null || distance < best.distance)) {
+				best = { cid: geom.cid, distance };
+			}
+		}
+		return best?.cid ?? null;
+	}
+
+	protected placeValueLabels(): { x: number; y: number; text: string }[] {
+		if (!showsValueLabels(this.model, this.view.zoom)) return [];
+		const placed: { x: number; y: number }[] = [];
+		const out: { x: number; y: number; text: string }[] = [];
+		for (const label of valueLabels(this.model)) {
+			const screen = this.toScreen({ x: label.x, y: label.y });
+			let y = screen.y + (label.dir === 1 ? 10 : -4);
+			let guard = 0;
+			while (
+				guard < 4 &&
+				placed.some(
+					(point) =>
+						Math.abs(point.x - screen.x) < 15 && Math.abs(point.y - y) < 8,
+				)
+			) {
+				y += label.dir * 9;
+				guard += 1;
+			}
+			placed.push({ x: screen.x, y });
+			out.push({ x: screen.x + 2.5, y, text: label.text });
 		}
 		return out;
 	}
 
-	function drawCord(cordIndex: number, kind: "svg" | "canvas") {
-		const cord = model.cords[cordIndex];
-		const baseWidthPx = Math.max(0.9, Math.min(3.2, 0.14 * transform.scale));
-		const backingPx = baseWidthPx + 1.3;
-		const backingAlpha = colors.dark ? 0.14 : 0.22;
-		if (kind === "svg" && svgGroup) {
-			svgGroup.append(
-				svgEl("line", {
-					x1: cord.x0,
-					y1: cord.y0,
-					x2: cord.x1,
-					y2: cord.y1,
-					stroke: colors.text,
-					"stroke-width": backingPx / transform.scale,
-					"stroke-linecap": "round",
-					opacity: backingAlpha,
+	destroy(): void {
+		if (this.destroyed) return;
+		this.destroyed = true;
+		this.observer?.disconnect();
+		this.themeOff?.();
+		this.container.remove();
+	}
+}
+
+class SvgEngine extends BaseEngine {
+	readonly engine = "svg" as const;
+
+	private svg: SVGSVGElement;
+	private world: SVGGElement;
+	private overlayLayer: SVGGElement;
+	private gridPattern: SVGPatternElement;
+	private dragging: { x: number; y: number; vx: number; vy: number } | null =
+		null;
+
+	constructor(
+		host: HTMLElement,
+		model: DiagramModel,
+		options: DiagramRenderOptions,
+	) {
+		super(host, model, options);
+		this.container.dataset.engine = "svg";
+		this.svg = el("svg", {
+			width: "100%",
+			height: "100%",
+			"aria-hidden": "true",
+			focusable: "false",
+			style: "display:block;position:absolute;inset:0;width:100%;height:100%",
+		});
+		const defs = el("defs", {});
+		this.gridPattern = el("pattern", {
+			id: `atl-grid-${(Math.random() * 1e9).toFixed(0)}`,
+			width: 8,
+			height: 8,
+			patternUnits: "userSpaceOnUse",
+		});
+		this.gridPattern.appendChild(
+			el("circle", { cx: 1, cy: 1, r: 0.7, fill: "currentColor" }),
+		);
+		defs.appendChild(this.gridPattern);
+		this.svg.appendChild(defs);
+		this.world = el("g", {});
+		this.overlayLayer = el("g", {});
+		this.svg.append(this.world, this.overlayLayer);
+		this.container.appendChild(this.svg);
+		this.observeSize();
+		this.bindInput();
+		this.themeOff = subscribeTheme(() => {
+			this.refreshColors();
+			this.render();
+		});
+	}
+
+	protected observeSize(): void {
+		this.observer = new ResizeObserver(() => this.render());
+		this.observer.observe(this.host);
+	}
+
+	private bindInput(): void {
+		if (this.options.interactive === false) return;
+		this.svg.addEventListener("pointerdown", (event) => {
+			if (event.button !== 0) return;
+			this.dragging = {
+				x: event.clientX,
+				y: event.clientY,
+				vx: this.view.x,
+				vy: this.view.y,
+			};
+			this.svg.setPointerCapture(event.pointerId);
+		});
+		this.svg.addEventListener("pointermove", (event) => {
+			if (this.dragging == null) return;
+			this.view = {
+				zoom: this.view.zoom,
+				x: this.dragging.vx + (event.clientX - this.dragging.x),
+				y: this.dragging.vy + (event.clientY - this.dragging.y),
+			};
+			this.render();
+		});
+		const end = (event: PointerEvent) => {
+			this.dragging = null;
+			if (this.svg.hasPointerCapture(event.pointerId)) {
+				this.svg.releasePointerCapture(event.pointerId);
+			}
+		};
+		this.svg.addEventListener("pointerup", end);
+		this.svg.addEventListener("pointercancel", end);
+		this.svg.addEventListener("click", (event) => {
+			const point = this.toCanvas(event.clientX, event.clientY);
+			this.onSelect?.(this.pick(point, 0.9 / this.view.zoom + 0.15));
+		});
+	}
+
+	pointOf(cid: string): { x: number; y: number } | null {
+		const geom = this.model.byCid.get(cid);
+		if (!geom) return null;
+		const end = geom.pts[geom.pts.length - 1];
+		return { x: end[0], y: end[1] };
+	}
+
+	render(): void {
+		if (this.destroyed) return;
+		const { width, height } = this.size();
+		const colors = this.colors;
+		const model = this.model;
+		this.svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+		this.gridPattern.setAttribute("color", colors.grid);
+		this.world.setAttribute(
+			"transform",
+			`translate(${round(this.view.x - model.minX * this.view.zoom)} ${round(this.view.y - model.minY * this.view.zoom)}) scale(${round(this.view.zoom)})`,
+		);
+		while (this.world.firstChild) this.world.removeChild(this.world.firstChild);
+		while (this.overlayLayer.firstChild) {
+			this.overlayLayer.removeChild(this.overlayLayer.firstChild);
+		}
+
+		if (this.overlays.ruler) {
+			this.world.appendChild(
+				el("rect", {
+					x: model.minX - 500,
+					y: model.minY - 500,
+					width: model.width + 1000,
+					height: model.height + 1000,
+					fill: `url(#${this.gridPattern.id})`,
 				}),
 			);
-		} else if (ctx) {
-			ctx.globalAlpha = backingAlpha;
-			ctx.strokeStyle = colors.text;
-			ctx.lineWidth = backingPx / transform.scale;
-			ctx.beginPath();
-			ctx.moveTo(cord.x0, cord.y0);
-			ctx.lineTo(cord.x1, cord.y1);
-			ctx.stroke();
-			ctx.globalAlpha = 1;
 		}
-		const selected = cordIndex === selectedIndex;
-		const hovered = cordIndex === hoverIndex;
-		if (selected || hovered) {
-			const widthPx = baseWidthPx + (selected ? 4 : 2.4);
-			const color = selected ? colors.accent : colors.mutedStrong;
-			if (kind === "svg" && svgGroup) {
-				svgGroup.append(
-					svgEl("line", {
-						x1: cord.x0,
-						y1: cord.y0,
-						x2: cord.x1,
-						y2: cord.y1,
-						stroke: color,
-						"stroke-width": widthPx / transform.scale,
-						"stroke-linecap": "round",
-						opacity: selected ? 0.85 : 0.4,
-					}),
-				);
-			} else if (ctx) {
-				ctx.globalAlpha = selected ? 0.85 : 0.4;
-				ctx.strokeStyle = color;
-				ctx.lineWidth = widthPx / transform.scale;
-				ctx.beginPath();
-				ctx.moveTo(cord.x0, cord.y0);
-				ctx.lineTo(cord.x1, cord.y1);
-				ctx.stroke();
-				ctx.globalAlpha = 1;
-			}
-		}
-		for (const segment of cordSegments(cord)) {
-			if (kind === "svg" && svgGroup) {
-				svgGroup.append(
-					svgEl("line", {
-						x1: segment.x0,
-						y1: segment.y0,
-						x2: segment.x1,
-						y2: segment.y1,
-						stroke: segment.color,
-						"stroke-width": baseWidthPx / transform.scale,
-						"stroke-linecap": "round",
-					}),
-				);
-			} else if (ctx) {
-				ctx.strokeStyle = segment.color;
-				ctx.lineWidth = baseWidthPx / transform.scale;
-				ctx.beginPath();
-				ctx.moveTo(segment.x0, segment.y0);
-				ctx.lineTo(segment.x1, segment.y1);
-				ctx.stroke();
-			}
-		}
-		if (cord.missingLength) {
-			const start = 0.85;
-			const x0 = cord.x0 + (cord.x1 - cord.x0) * start;
-			const y0 = cord.y0 + (cord.y1 - cord.y0) * start;
-			const dash = 2.2 / transform.scale;
-			if (kind === "svg" && svgGroup) {
-				svgGroup.append(
-					svgEl("line", {
-						x1: x0,
-						y1: y0,
-						x2: cord.x1,
-						y2: cord.y1,
-						stroke: colors.muted,
-						"stroke-width": baseWidthPx / transform.scale,
-						"stroke-dasharray": `${dash} ${dash}`,
-						"stroke-linecap": "round",
-					}),
-				);
-			} else if (ctx) {
-				ctx.strokeStyle = colors.muted;
-				ctx.lineWidth = baseWidthPx / transform.scale;
-				ctx.setLineDash([dash, dash]);
-				ctx.beginPath();
-				ctx.moveTo(x0, y0);
-				ctx.lineTo(cord.x1, cord.y1);
-				ctx.stroke();
-				ctx.setLineDash([]);
-			}
-		}
-	}
 
-	function drawDiffOverlay(kind: "svg" | "canvas") {
-		if (!overlayState.diffs) return;
-		for (let index = 0; index < model.cords.length; index++) {
-			const cord = model.cords[index];
-			const cls = options.overlays.diffByCid.get(cord.cord.cid);
-			if (!cls) continue;
-			const style = diffStyle(cls, diffStyles);
-			const widthPx = Math.max(2.6, Math.min(9, 0.34 * transform.scale));
-			if (kind === "svg" && svgGroup) {
-				svgGroup.append(
-					svgEl("line", {
-						x1: cord.x0,
-						y1: cord.y0,
-						x2: cord.x1,
-						y2: cord.y1,
-						stroke: style.color,
-						"stroke-width": widthPx / transform.scale,
-						"stroke-linecap": "round",
-						opacity: cls === "single" ? 0.35 : 0.32,
-						"stroke-dasharray": style.dash
-							? `${2.4 / transform.scale} ${2 / transform.scale}`
-							: null,
-					}),
-				);
-			} else if (ctx) {
-				ctx.globalAlpha = cls === "single" ? 0.35 : 0.32;
-				ctx.strokeStyle = style.color;
-				ctx.lineWidth = widthPx / transform.scale;
-				if (style.dash)
-					ctx.setLineDash([2.4 / transform.scale, 2 / transform.scale]);
-				ctx.beginPath();
-				ctx.moveTo(cord.x0, cord.y0);
-				ctx.lineTo(cord.x1, cord.y1);
-				ctx.stroke();
-				ctx.setLineDash([]);
-				ctx.globalAlpha = 1;
-			}
-		}
-	}
+		this.world.appendChild(
+			el("line", {
+				x1: model.primary.x0,
+				x2: model.primary.x1,
+				y1: model.primary.y,
+				y2: model.primary.y,
+				stroke: colors.hair,
+				"stroke-width": 1.4,
+				"stroke-linecap": "round",
+				"vector-effect": "non-scaling-stroke",
+				"data-role": "primary",
+			}),
+		);
 
-	function drawK8Ticks(kind: "svg" | "canvas") {
-		if (!overlayState.k8) return;
-		for (const boundary of model.boundaries) {
-			const tickHeight = Math.max(
-				1.4,
-				boundary.gap * (boundary.topq ? 1.4 : 0.7),
+		for (const band of bandsAlong(
+			model.primary.bands,
+			model.primary.x0,
+			model.primary.x1,
+		)) {
+			this.world.appendChild(
+				el("line", {
+					x1: band.x0,
+					x2: band.x1,
+					y1: model.primary.y,
+					y2: model.primary.y,
+					stroke: band.hex,
+					"stroke-width": 2.4,
+					"vector-effect": "non-scaling-stroke",
+				}),
 			);
-			const y0 = model.primary.y - tickHeight / 2;
-			const y1 = model.primary.y + tickHeight / 2;
-			const color = boundary.topq ? colors.accent : colors.muted;
-			const widthPx = boundary.topq ? 2 : 1;
-			const dash = `${1.6 / transform.scale} ${1.6 / transform.scale}`;
-			if (kind === "svg" && svgGroup) {
-				svgGroup.append(
-					svgEl("line", {
-						x1: boundary.x,
-						y1: y0,
-						x2: boundary.x,
-						y2: y1,
-						stroke: color,
-						"stroke-width": widthPx / transform.scale,
-						"stroke-dasharray": dash,
-						opacity: boundary.topq ? 0.9 : 0.5,
+		}
+
+		if (this.overlays.spacing) this.drawSpacing();
+		if (this.overlays.diffs) this.drawDiffHalos();
+
+		const ordered = [...model.cords].sort((a, b) => a.depth - b.depth);
+		for (const geom of ordered) this.drawCord(geom);
+		this.drawKnots();
+		if (this.overlays.links) this.drawLinks();
+		this.drawSelection();
+		this.drawValueLabels();
+	}
+
+	private drawValueLabels(): void {
+		for (const label of this.placeValueLabels()) {
+			const text = el("text", {
+				x: round(label.x),
+				y: round(label.y),
+				"font-size": 9,
+				"font-family": "var(--font-mono, ui-monospace, monospace)",
+				"font-variant-numeric": "tabular-nums",
+				fill: this.colors.muted,
+				"text-anchor": "start",
+				"data-role": "value",
+			});
+			text.textContent = label.text;
+			this.overlayLayer.appendChild(text);
+		}
+	}
+
+	private drawCord(geom: CordGeom): void {
+		const colors = this.colors;
+		const path = pathOf(geom.pts);
+		const width = cordWidth(geom);
+		const bands = geom.bands;
+		this.world.appendChild(
+			el("path", {
+				d: path,
+				fill: "none",
+				stroke: colors.bg,
+				"stroke-width": width + 2.4,
+				"stroke-linecap": "round",
+				"stroke-linejoin": "round",
+				"vector-effect": "non-scaling-stroke",
+				"data-role": "backing",
+			}),
+		);
+		if (bands.length <= 1) {
+			this.world.appendChild(
+				el("path", {
+					d: path,
+					fill: "none",
+					stroke: bands[0]?.hex ?? colors.single,
+					"stroke-width": width,
+					"stroke-linecap": "round",
+					"stroke-linejoin": "round",
+					"vector-effect": "non-scaling-stroke",
+					"data-role": "cord",
+					"data-cid": geom.cid,
+				}),
+			);
+		} else {
+			const run = 1 / bands.length;
+			bands.forEach((band, index) => {
+				const pts = slicePolyline(geom.pts, index * run, (index + 1) * run);
+				if (pts.length < 2) return;
+				this.world.appendChild(
+					el("path", {
+						d: pathOf(pts),
+						fill: "none",
+						stroke: band.hex,
+						"stroke-width": width,
+						"stroke-linejoin": "round",
+						"vector-effect": "non-scaling-stroke",
+						"data-role": "cord",
+						"data-cid": geom.cid,
 					}),
 				);
-			} else if (ctx) {
-				ctx.strokeStyle = color;
-				ctx.lineWidth = widthPx / transform.scale;
-				ctx.setLineDash([1.6 / transform.scale, 1.6 / transform.scale]);
-				ctx.globalAlpha = boundary.topq ? 0.9 : 0.5;
-				ctx.beginPath();
-				ctx.moveTo(boundary.x, y0);
-				ctx.lineTo(boundary.x, y1);
-				ctx.stroke();
-				ctx.setLineDash([]);
-				ctx.globalAlpha = 1;
+			});
+		}
+		if (geom.missingLength) {
+			const dashes = slicePolyline(geom.pts, 0.62, 1);
+			this.world.appendChild(
+				el("path", {
+					d: pathOf(dashes),
+					fill: "none",
+					stroke: colors.single,
+					"stroke-width": width,
+					"stroke-dasharray": "1 2",
+					"stroke-linecap": "round",
+					"vector-effect": "non-scaling-stroke",
+					"data-role": "missing",
+				}),
+			);
+		}
+		if (geom.kind === "top") {
+			const tip = geom.pts[geom.pts.length - 1];
+			this.world.appendChild(
+				el("line", {
+					x1: tip[0] - 0.3,
+					x2: tip[0] + 0.3,
+					y1: tip[1],
+					y2: tip[1],
+					stroke: colors.signal,
+					"stroke-width": 2,
+					"stroke-linecap": "round",
+					"vector-effect": "non-scaling-stroke",
+					"data-role": "top-cap",
+				}),
+			);
+		}
+		if (geom.detached) {
+			this.world.appendChild(
+				el("circle", {
+					cx: geom.x,
+					cy: 0,
+					r: 0.16,
+					fill: "none",
+					stroke: colors.muted,
+					"stroke-width": 1,
+					"vector-effect": "non-scaling-stroke",
+				}),
+			);
+		}
+	}
+
+	private drawKnots(): void {
+		const colors = this.colors;
+		for (const knot of this.model.knots) {
+			const point = this.toScreen({ x: knot.x, y: knot.y });
+			const size = knotScreenSize(knot);
+			if (size.barWidth > 0) {
+				const width = size.barWidth;
+				const height = 1.8;
+				this.overlayLayer.appendChild(
+					el("rect", {
+						x: round(point.x - width / 2 - 0.45),
+						y: round(point.y - height / 2 - 0.45),
+						width: round(width + 0.9),
+						height: round(height + 0.9),
+						rx: 2,
+						fill: "none",
+						stroke: colors.bg,
+						"stroke-width": 0.9,
+					}),
+				);
+				this.overlayLayer.appendChild(
+					el("rect", {
+						x: round(point.x - width / 2),
+						y: round(point.y - height / 2),
+						width: round(width),
+						height,
+						rx: 0.9,
+						fill: colors.text,
+						"data-role": "knot",
+					}),
+				);
+				continue;
 			}
-			if (boundary.topq) {
-				const markerR = 2 / transform.scale;
-				if (kind === "svg" && svgGroup) {
-					svgGroup.append(
-						svgEl("circle", {
-							cx: boundary.x,
-							cy: model.primary.y,
-							r: markerR,
-							fill: colors.accent,
-							opacity: 0.9,
-						}),
-					);
-				} else if (ctx) {
-					ctx.fillStyle = colors.accent;
-					ctx.globalAlpha = 0.9;
-					ctx.beginPath();
-					ctx.arc(boundary.x, model.primary.y, markerR, 0, Math.PI * 2);
-					ctx.fill();
-					ctx.globalAlpha = 1;
+			const radius = size.radius;
+			this.overlayLayer.appendChild(
+				el("circle", {
+					cx: round(point.x),
+					cy: round(point.y),
+					r: radius + 0.45,
+					fill: "none",
+					stroke: colors.bg,
+					"stroke-width": 0.9,
+				}),
+			);
+			this.overlayLayer.appendChild(
+				el("circle", {
+					cx: round(point.x),
+					cy: round(point.y),
+					r: radius,
+					fill: knot.kind === "ring" ? "none" : colors.text,
+					stroke: knot.kind === "ring" ? colors.text : colors.bg,
+					"stroke-width": knot.kind === "ring" ? 1 : 0.9,
+					"data-role": "knot",
+				}),
+			);
+		}
+	}
+
+	private drawDiffHalos(): void {
+		for (const [cid, cls] of this.aux.diffByCid) {
+			const geom = this.model.byCid.get(cid);
+			if (!geom) continue;
+			const color = cls === "differ" ? this.colors.disc : this.colors.shift;
+			this.world.appendChild(
+				el("path", {
+					d: pathOf(geom.pts),
+					fill: "none",
+					stroke: color,
+					"stroke-width": 7,
+					"stroke-linecap": "round",
+					opacity: 0.16,
+					"vector-effect": "non-scaling-stroke",
+					"data-role": "diff",
+					"data-class": cls,
+				}),
+			);
+		}
+	}
+
+	private drawLinks(): void {
+		for (const [cid, mark] of this.aux.linkByCid) {
+			const geom = this.model.byCid.get(cid);
+			if (!geom) continue;
+			const point = pointAt(geom, 0.5);
+			this.world.appendChild(
+				el("circle", {
+					cx: point[0],
+					cy: point[1],
+					r: 0.22,
+					fill: this.colors.bg,
+					stroke: this.colors.link,
+					"stroke-width": 1.4,
+					"vector-effect": "non-scaling-stroke",
+					"data-role": "link",
+					"data-link": mark.linkId,
+				}),
+			);
+		}
+	}
+
+	private drawSpacing(): void {
+		for (const row of this.aux.spacings) {
+			if (row.next == null) continue;
+			const from = row.x0 + 0.12;
+			const to = row.x1 - 0.12;
+			if (to <= from) continue;
+			this.world.appendChild(
+				el("line", {
+					x1: from,
+					x2: to,
+					y1: 0,
+					y2: 0,
+					stroke: this.colors.muted,
+					"stroke-width": 1,
+					opacity: 0.6,
+					"vector-effect": "non-scaling-stroke",
+					"data-role": "spacing",
+				}),
+			);
+			for (const x of [from, to]) {
+				this.world.appendChild(
+					el("line", {
+						x1: x,
+						x2: x,
+						y1: -0.28,
+						y2: 0.28,
+						stroke: this.colors.muted,
+						"stroke-width": 1,
+						opacity: 0.6,
+						"vector-effect": "non-scaling-stroke",
+					}),
+				);
+			}
+			if (row.gapCm != null) {
+				const screen = this.toScreen({ x: (from + to) / 2, y: 0 });
+				const text = el("text", {
+					x: round(screen.x),
+					y: round(screen.y - 8),
+					"text-anchor": "middle",
+					"font-size": 10,
+					"font-family": "var(--font-mono, monospace)",
+					fill: this.colors.muted,
+				});
+				text.textContent = `${row.gapCm.toFixed(1)} cm`;
+				this.overlayLayer.appendChild(text);
+			}
+		}
+	}
+
+	private drawSelection(): void {
+		if (this.selected == null) return;
+		const geom = this.model.byCid.get(this.selected);
+		if (!geom) return;
+		this.world.appendChild(
+			el("path", {
+				d: pathOf(geom.pts),
+				fill: "none",
+				stroke: this.colors.signal,
+				"stroke-width": 5,
+				"stroke-linecap": "round",
+				opacity: 0.24,
+				"vector-effect": "non-scaling-stroke",
+				"data-role": "selection",
+			}),
+		);
+		const anchor = geom.anchor;
+		this.world.appendChild(
+			el("circle", {
+				cx: (anchor.left + anchor.right) / 2,
+				cy: (anchor.top + anchor.bottom) / 2,
+				r: 0.32,
+				fill: "none",
+				stroke: this.colors.signal,
+				"stroke-width": 1.4,
+				"vector-effect": "non-scaling-stroke",
+			}),
+		);
+	}
+}
+
+class CanvasEngine extends BaseEngine {
+	readonly engine = "canvas" as const;
+
+	private canvas: HTMLCanvasElement;
+	private ctx: CanvasRenderingContext2D | null;
+	private frame = 0;
+
+	constructor(
+		host: HTMLElement,
+		model: DiagramModel,
+		options: DiagramRenderOptions,
+	) {
+		super(host, model, options);
+		this.container.dataset.engine = "canvas";
+		this.canvas = document.createElement("canvas");
+		Object.assign(this.canvas.style, {
+			position: "absolute",
+			inset: "0",
+			width: "100%",
+			height: "100%",
+		});
+		this.container.appendChild(this.canvas);
+		this.ctx = this.canvas.getContext("2d");
+		this.observeSize();
+		this.bindInput();
+		this.themeOff = subscribeTheme(() => {
+			this.refreshColors();
+			this.schedule();
+		});
+	}
+
+	protected observeSize(): void {
+		this.observer = new ResizeObserver(() => this.schedule());
+		this.observer.observe(this.host);
+	}
+
+	private bindInput(): void {
+		if (this.options.interactive === false) return;
+		this.canvas.addEventListener("click", (event) => {
+			const point = this.toCanvas(event.clientX, event.clientY);
+			this.onSelect?.(this.pick(point, 0.9 / this.view.zoom + 0.15));
+		});
+	}
+
+	private schedule(): void {
+		if (this.destroyed || this.frame !== 0) return;
+		this.frame = requestAnimationFrame(() => {
+			this.frame = 0;
+			this.render();
+		});
+	}
+
+	pointOf(cid: string): { x: number; y: number } | null {
+		const geom = this.model.byCid.get(cid);
+		if (!geom) return null;
+		const end = geom.pts[geom.pts.length - 1];
+		return { x: end[0], y: end[1] };
+	}
+
+	render(): void {
+		if (this.destroyed) return;
+		const ctx = this.ctx;
+		if (ctx == null) return;
+		const { width, height } = this.size();
+		const dpr = Math.min(2, window.devicePixelRatio || 1);
+		const colors = this.colors;
+		const model = this.model;
+		const pixelWidth = Math.round(width * dpr);
+		const pixelHeight = Math.round(height * dpr);
+		if (
+			this.canvas.width !== pixelWidth ||
+			this.canvas.height !== pixelHeight
+		) {
+			this.canvas.width = pixelWidth;
+			this.canvas.height = pixelHeight;
+		}
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.clearRect(0, 0, width, height);
+		ctx.fillStyle = colors.bg;
+		ctx.fillRect(0, 0, width, height);
+
+		if (this.overlays.ruler) {
+			ctx.fillStyle = colors.grid;
+			const step = Math.max(model.width, 1) / 40;
+			for (let x = model.minX; x <= model.maxX; x += step) {
+				for (let y = model.minY; y <= model.maxY; y += step) {
+					const screen = this.toScreen({ x, y });
+					ctx.fillRect(screen.x, screen.y, 1, 1);
 				}
 			}
 		}
-	}
 
-	function drawK10(kind: "svg" | "canvas") {
-		if (!overlayState.k10) return;
-		for (let index = 0; index < model.cords.length; index++) {
-			const cord = model.cords[index];
-			const match = options.overlays.k10ByCid.get(cord.cord.cid);
-			if (!match) continue;
-			const widthPx = Math.max(2, Math.min(7, 0.26 * transform.scale));
-			if (kind === "svg" && svgGroup) {
-				svgGroup.append(
-					svgEl("line", {
-						x1: cord.x0,
-						y1: cord.y0,
-						x2: cord.x1,
-						y2: cord.y1,
-						stroke: colors.accent,
-						"stroke-width": widthPx / transform.scale,
-						"stroke-linecap": "round",
-						opacity: 0.45,
-					}),
-				);
-				svgGroup.append(
-					svgEl("circle", {
-						cx: cord.x0,
-						cy: cord.y0 + 0.9,
-						r:
-							Math.max(2, Math.min(5, 0.3 * transform.scale)) / transform.scale,
-						fill: colors.accent,
-						opacity: 0.9,
-					}),
-				);
-			} else if (ctx) {
-				ctx.strokeStyle = colors.accent;
-				ctx.lineWidth = widthPx / transform.scale;
-				ctx.globalAlpha = 0.45;
-				ctx.beginPath();
-				ctx.moveTo(cord.x0, cord.y0);
-				ctx.lineTo(cord.x1, cord.y1);
-				ctx.stroke();
-				ctx.globalAlpha = 0.9;
-				ctx.fillStyle = colors.accent;
-				ctx.beginPath();
-				ctx.arc(
-					cord.x0,
-					cord.y0 + 0.9,
-					Math.max(2, Math.min(5, 0.3 * transform.scale)) / transform.scale,
-					0,
-					Math.PI * 2,
-				);
-				ctx.fill();
-				ctx.globalAlpha = 1;
-			}
-		}
-	}
-
-	function drawKnot(knot: KnotGeom, index: number, kind: "svg" | "canvas") {
-		const cord = model.cords[knot.cordIndex];
-		const bands = cordBands(cord, options.palette);
-		const fill = bands[0].hex;
-		const scale = transform.scale;
-		const stroke = colors.text;
-		const glyph = knotGlyphKind(knot.knot.type);
-		if (glyph === "bar") {
-			const rectWidthPx = Math.max(2.4, Math.min(12, 0.4 * scale));
-			const rectHeightPx = Math.max(
-				2.2,
-				Math.max(1, knot.knot.turns ?? 1) * Math.max(1.2, 0.16 * scale),
-			);
-			const w = rectWidthPx / scale;
-			const h = rectHeightPx / scale;
-			if (kind === "svg" && svgGroup) {
-				svgGroup.append(
-					svgEl("rect", {
-						x: knot.x - w / 2,
-						y: knot.y - h / 2,
-						width: w,
-						height: h,
-						rx: Math.min(w, h) / 2,
-						fill,
-						stroke,
-						"stroke-width": 0.6 / scale,
-						"stroke-opacity": 0.65,
-					}),
-				);
-			} else if (ctx) {
-				ctx.fillStyle = fill;
-				ctx.strokeStyle = stroke;
-				ctx.globalAlpha = 0.5;
-				ctx.lineWidth = 0.6 / scale;
-				ctx.beginPath();
-				ctx.roundRect(knot.x - w / 2, knot.y - h / 2, w, h, Math.min(w, h) / 2);
-				ctx.fill();
-				ctx.stroke();
-				ctx.globalAlpha = 1;
-			}
-			return;
-		}
-		const radiusPx = Math.max(
-			glyph === "ring" ? 1.8 : 1.3,
-			knot.radiusCm * scale,
+		ctx.save();
+		ctx.translate(
+			this.view.x - model.minX * this.view.zoom,
+			this.view.y - model.minY * this.view.zoom,
 		);
-		const r = radiusPx / scale;
-		if (kind === "svg" && svgGroup) {
-			if (glyph === "ring") {
-				svgGroup.append(
-					svgEl("circle", {
-						cx: knot.x,
-						cy: knot.y,
-						r,
-						fill: "none",
-						stroke: stroke,
-						"stroke-opacity": 0.55,
-						"stroke-width": Math.max(2.4, radiusPx / 2) / scale,
-					}),
-				);
+		ctx.scale(this.view.zoom, this.view.zoom);
+		ctx.lineCap = "round";
+		ctx.lineJoin = "round";
+
+		ctx.strokeStyle = colors.hair;
+		ctx.lineWidth = 1.4 / this.view.zoom;
+		ctx.beginPath();
+		ctx.moveTo(model.primary.x0, model.primary.y);
+		ctx.lineTo(model.primary.x1, model.primary.y);
+		ctx.stroke();
+
+		const ordered = [...model.cords].sort((a, b) => a.depth - b.depth);
+		for (const geom of ordered) {
+			ctx.strokeStyle = colors.bg;
+			ctx.lineWidth = (cordWidth(geom) + 2.4) / this.view.zoom;
+			this.strokeCord(ctx, geom);
+			const bands = geom.bands;
+			if (bands.length <= 1) {
+				ctx.strokeStyle = bands[0]?.hex ?? colors.single;
+				ctx.lineWidth = cordWidth(geom) / this.view.zoom;
+				this.strokeCord(ctx, geom);
+			} else {
+				const run = 1 / bands.length;
+				bands.forEach((band, index) => {
+					ctx.strokeStyle = band.hex;
+					ctx.lineWidth = cordWidth(geom) / this.view.zoom;
+					this.strokeCord(ctx, geom, index * run, (index + 1) * run);
+				});
 			}
-			svgGroup.append(
-				svgEl("circle", {
-					cx: knot.x,
-					cy: knot.y,
-					r,
-					fill: glyph === "ring" ? "none" : fill,
-					stroke: glyph === "ring" ? fill : stroke,
-					"stroke-width": Math.max(1, radiusPx / 3) / scale,
-					"stroke-opacity": glyph === "ring" ? 1 : 0.65,
-					"data-knot": index,
-				}),
-			);
-		} else if (ctx) {
-			ctx.beginPath();
-			ctx.arc(knot.x, knot.y, r, 0, Math.PI * 2);
-			if (glyph === "ring") {
-				ctx.strokeStyle = stroke;
-				ctx.globalAlpha = 0.55;
-				ctx.lineWidth = Math.max(2.4, radiusPx / 2) / scale;
-				ctx.stroke();
+			if (this.overlays.diffs) {
+				const cls = this.aux.diffByCid.get(geom.cid);
+				if (cls != null) {
+					ctx.strokeStyle = cls === "differ" ? colors.disc : colors.shift;
+					ctx.globalAlpha = 0.16;
+					ctx.lineWidth = 7 / this.view.zoom;
+					this.strokeCord(ctx, geom);
+					ctx.globalAlpha = 1;
+				}
+			}
+			if (this.selected === geom.cid) {
+				ctx.strokeStyle = colors.signal;
+				ctx.globalAlpha = 0.24;
+				ctx.lineWidth = 5 / this.view.zoom;
+				this.strokeCord(ctx, geom);
 				ctx.globalAlpha = 1;
-				ctx.strokeStyle = fill;
-				ctx.lineWidth = Math.max(1, radiusPx / 3) / scale;
+			}
+		}
+		ctx.restore();
+
+		this.drawKnots(ctx);
+		if (this.overlays.links) this.drawLinks(ctx);
+		this.drawSpacing(ctx);
+		this.drawValueLabels(ctx);
+	}
+
+	private drawValueLabels(ctx: CanvasRenderingContext2D): void {
+		const labels = this.placeValueLabels();
+		if (labels.length === 0) return;
+		ctx.fillStyle = this.colors.muted;
+		ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+		ctx.textAlign = "left";
+		ctx.textBaseline = "middle";
+		for (const label of labels) ctx.fillText(label.text, label.x, label.y - 1);
+		ctx.textAlign = "center";
+	}
+
+	private drawKnots(ctx: CanvasRenderingContext2D): void {
+		const colors = this.colors;
+		for (const knot of this.model.knots) {
+			const point = this.toScreen({ x: knot.x, y: knot.y });
+			const size = knotScreenSize(knot);
+			if (size.barWidth > 0) {
+				const width = size.barWidth;
+				const height = 1.8;
+				ctx.strokeStyle = colors.bg;
+				ctx.lineWidth = 0.9;
+				ctx.strokeRect(
+					point.x - width / 2 - 0.45,
+					point.y - height / 2 - 0.45,
+					width + 0.9,
+					height + 0.9,
+				);
+				ctx.fillStyle = colors.text;
+				ctx.fillRect(point.x - width / 2, point.y - height / 2, width, height);
+				continue;
+			}
+			ctx.strokeStyle = colors.bg;
+			ctx.lineWidth = 0.9;
+			ctx.beginPath();
+			ctx.arc(point.x, point.y, size.radius + 0.45, 0, Math.PI * 2);
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(point.x, point.y, size.radius, 0, Math.PI * 2);
+			if (knot.kind === "ring") {
+				ctx.strokeStyle = colors.text;
+				ctx.lineWidth = 1;
 				ctx.stroke();
 			} else {
-				ctx.fillStyle = fill;
+				ctx.fillStyle = colors.text;
 				ctx.fill();
-				ctx.globalAlpha = 0.5;
-				ctx.strokeStyle = stroke;
-				ctx.lineWidth = 0.6 / scale;
+				ctx.strokeStyle = colors.bg;
+				ctx.lineWidth = 0.9;
 				ctx.stroke();
-				ctx.globalAlpha = 1;
 			}
 		}
 	}
 
-	function drawSvg() {
-		if (!svgGroup) return;
-		clear(svgGroup);
-		drawDiffOverlay("svg");
-		drawPrimary("svg");
-		for (let index = 0; index < model.cords.length; index++)
-			drawCord(index, "svg");
-		drawK10("svg");
-		model.knots.forEach((knot, index) => {
-			drawKnot(knot, index, "svg");
-		});
-		drawK8Ticks("svg");
-		svgGroup.setAttribute(
-			"transform",
-			`translate(${width / 2 - transform.cx * transform.scale} ${height / 2 - transform.cy * transform.scale}) scale(${transform.scale})`,
-		);
-	}
-
-	function drawCanvas() {
-		if (!canvas || !ctx) return;
-		const dpr = Math.min(window.devicePixelRatio || 1, 3);
-		const pixelWidth = Math.max(1, Math.round(width * dpr));
-		const pixelHeight = Math.max(1, Math.round(height * dpr));
-		if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-			canvas.width = pixelWidth;
-			canvas.height = pixelHeight;
+	private drawLinks(ctx: CanvasRenderingContext2D): void {
+		ctx.strokeStyle = this.colors.link;
+		ctx.lineWidth = 1.4;
+		for (const [cid] of this.aux.linkByCid) {
+			const geom = this.model.byCid.get(cid);
+			if (!geom) continue;
+			const point = pointAt(geom, 0.5);
+			const screen = this.toScreen({ x: point[0], y: point[1] });
+			ctx.beginPath();
+			ctx.arc(screen.x, screen.y, 3.2, 0, Math.PI * 2);
+			ctx.stroke();
 		}
-		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		ctx.clearRect(0, 0, pixelWidth, pixelHeight);
-		ctx.setTransform(
-			dpr * transform.scale,
-			0,
-			0,
-			dpr * transform.scale,
-			dpr * (width / 2 - transform.cx * transform.scale),
-			dpr * (height / 2 - transform.cy * transform.scale),
-		);
-		ctx.lineCap = "round";
-		drawDiffOverlay("canvas");
-		drawPrimary("canvas");
-		for (let index = 0; index < model.cords.length; index++)
-			drawCord(index, "canvas");
-		drawK10("canvas");
-		model.knots.forEach((knot, index) => {
-			drawKnot(knot, index, "canvas");
-		});
-		drawK8Ticks("canvas");
 	}
 
-	function draw() {
-		if (destroyed) return;
-		if (engine === "svg") drawSvg();
-		else drawCanvas();
-	}
-
-	function valueForTooltip(cord: CordGeom): number | null {
-		return cord.cord.v ?? cord.cord.v_okr ?? cord.cord.v_kfg;
-	}
-
-	function showTooltip(index: number, px: number, py: number) {
-		const cord = model.cords[index];
-		const cid = cord.cord.cid;
-		clear(tooltip);
-		const bands = cordBands(cord, options.palette);
-		const header = el("div", { class: "tip-head" }, [
-			el("span", { class: "tip-cid", text: cid }),
-			el("span", {
-				class: "tip-swatch",
-				"aria-hidden": "true",
-				title: cord.cord.col_okr ?? cord.cord.col_kfg ?? "unrecorded",
-			}),
-			el("span", { class: "tip-path", text: cord.cord.path }),
-		]);
-		const swatch = header.querySelector<HTMLElement>(".tip-swatch");
-		if (swatch) swatch.style.background = colorGradientX(bands);
-
-		const knots = model.perCordKnots.get(index) ?? [];
-		const knotCounts = new Map<string, number>();
-		for (const knot of knots) {
-			const key = knot.knot.type ?? "?";
-			knotCounts.set(key, (knotCounts.get(key) ?? 0) + 1);
-		}
-		const knotSummary = knots.length
-			? `${knots.length} (${[...knotCounts]
-					.map(([type, count]) => `${count}${type}`)
-					.join(" · ")})`
-			: "None";
-		const list = el("dl", { class: "tip-grid" });
-		const add = (label: string, value: string) => {
-			list.append(el("dt", { text: label }), el("dd", { text: value }));
-		};
-		add("Value", formatValue(valueForTooltip(cord)));
-		add("OKR value", formatValue(cord.cord.v_okr));
-		add("KFG value", formatValue(cord.cord.v_kfg));
-		const okrColor = cord.cord.col_okr;
-		const kfgColor = cord.cord.col_kfg;
-		add(
-			"Color",
-			okrColor == null && kfgColor == null
-				? "unrecorded"
-				: okrColor == null
-					? `${kfgColor} (KFG only)`
-					: kfgColor == null
-						? `${okrColor} (OKR only)`
-						: okrColor === kfgColor
-							? okrColor
-							: `${okrColor} / ${kfgColor}`,
-		);
-		add(
-			"Length",
-			cord.missingLength
-				? `${formatCm(cord.cord.len)} (inferred)`
-				: formatCm(cord.cord.len),
-		);
-		add("Attachment", cord.cord.att ?? "-");
-		add("Position", formatCm(cord.cord.pos));
-		add("Twist", cord.cord.twist ?? "-");
-		add("Knots", knotSummary);
-		add("Group", cord.cord.g ?? "-");
-		const discs = discByCid.get(cid) ?? [];
-		if (discs.length > 0) {
-			add(
-				"Discrepancy",
-				discs
-					.map(
-						(disc) =>
-							`${disc[1]}: ${String(disc[2] ?? "-")} → ${String(disc[3] ?? "-")} (${disc[4]})`,
-					)
-					.join("; "),
-			);
-		}
-		const flags = flagsByEntity.get(cid) ?? [];
-		if (flags.length > 0)
-			add("Flags", flags.map((flag) => `${flag[1]} (${flag[2]})`).join(", "));
-		const match = options.overlays.k10ByCid.get(cid);
-		tooltip.append(header, list);
-		if (match) {
-			const compare = el("a", {
-				class: "tip-link",
-				href: `/atlas/compare?a=${encodeURIComponent(options.khipu.id)}&b=${encodeURIComponent(match.otherId)}`,
-				text: `Matched with ${match.otherCid} in ${match.otherId} →`,
-			});
-			tooltip.append(compare);
-		}
-		tooltip.hidden = false;
-		tooltip.dataset.pinned = pinned ? "true" : "false";
-		const rect = tooltip.getBoundingClientRect();
-		const hostRect = host.getBoundingClientRect();
-		let left = px + 14;
-		let top = py + 14;
-		if (left + rect.width > hostRect.width - 8) left = px - rect.width - 14;
-		if (top + rect.height > hostRect.height - 8) top = py - rect.height - 14;
-		tooltip.style.left = `${clamp(left, 8, Math.max(8, hostRect.width - rect.width - 8))}px`;
-		tooltip.style.top = `${clamp(top, 8, Math.max(8, hostRect.height - rect.height - 8))}px`;
-	}
-
-	function hideTooltip() {
-		tooltip.hidden = true;
-		tooltip.dataset.pinned = "false";
-	}
-
-	const localPoint = (event: PointerEvent | WheelEvent) => {
-		const rect = host.getBoundingClientRect();
-		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-	};
-
-	function announce(index: number | null) {
-		if (!status) return;
-		if (index == null) {
-			setText(status, "No cord selected");
-			return;
-		}
-		const cord = model.cords[index];
-		setText(
-			status,
-			`${cord.cord.cid}, ${formatValue(valueForTooltip(cord))}, ${formatCm(cord.cord.len)}, group ${cord.cord.g ?? "-"}`,
-		);
-	}
-
-	function updateHover(index: number | null, event?: PointerEvent) {
-		const changed = index !== hoverIndex;
-		hoverIndex = index;
-		if (changed) draw();
-		if (index == null) {
-			if (!pinned) hideTooltip();
-			return;
-		}
-		if (event) lastPointer = localPoint(event);
-		if (pinned && selectedIndex != null) return;
-		showTooltip(index, lastPointer.x, lastPointer.y);
-	}
-
-	function select(index: number | null) {
-		selectedIndex = index;
-		pinned = index != null;
-		if (index == null) hideTooltip();
-		else {
-			const cord = model.cords[index];
-			const point = toScreen(cord.x0, cord.y0);
-			lastPointer = { x: point.x, y: point.y };
-			showTooltip(index, point.x, point.y);
-		}
-		announce(index);
-		draw();
-	}
-
-	function focusCord(index: number) {
-		const cord = model.cords[index];
-		const targetScale = Math.max(transform.scale, fitScale * 5);
-		transform.scale = targetScale;
-		transform.cx = (cord.x0 + cord.x1) / 2;
-		transform.cy = (cord.y0 + cord.y1) / 2;
-		clampTransform();
-		draw();
-	}
-
-	const onPointerDown = (event: PointerEvent) => {
-		if (event.button !== 0) return;
-		dragging = true;
-		dragged = false;
-		dragStart = { x: event.clientX, y: event.clientY };
-		host.setPointerCapture(event.pointerId);
-		host.classList.add("is-dragging");
-	};
-
-	const onPointerMove = (event: PointerEvent) => {
-		if (dragging) {
-			if (
-				Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) > 3
-			)
-				dragged = true;
-			if (dragged) {
-				transform.cx -= (event.clientX - dragStart.x) / transform.scale;
-				transform.cy -= (event.clientY - dragStart.y) / transform.scale;
-				dragStart = { x: event.clientX, y: event.clientY };
-				clampTransform();
-				draw();
-				return;
+	private drawSpacing(ctx: CanvasRenderingContext2D): void {
+		if (this.aux.spacings.length === 0) return;
+		ctx.strokeStyle = this.colors.muted;
+		ctx.fillStyle = this.colors.muted;
+		ctx.lineWidth = 1;
+		ctx.font = "10px var(--font-mono, monospace)";
+		ctx.textAlign = "center";
+		for (const row of this.aux.spacings) {
+			if (row.next == null) continue;
+			const from = this.toScreen({ x: row.x0 + 0.12, y: 0 });
+			const to = this.toScreen({ x: row.x1 - 0.12, y: 0 });
+			if (to.x <= from.x) continue;
+			ctx.beginPath();
+			ctx.moveTo(from.x, from.y);
+			ctx.lineTo(to.x, to.y);
+			ctx.moveTo(from.x, from.y - 4);
+			ctx.lineTo(from.x, from.y + 4);
+			ctx.moveTo(to.x, to.y - 4);
+			ctx.lineTo(to.x, to.y + 4);
+			ctx.stroke();
+			if (row.gapCm != null) {
+				ctx.fillText(
+					`${row.gapCm.toFixed(1)} cm`,
+					(from.x + to.x) / 2,
+					from.y - 8,
+				);
 			}
 		}
-		const local = localPoint(event);
-		const point = toModel(local.x, local.y);
-		const index = hitTest(model, grid, point.x, point.y, 10 / transform.scale);
-		lastPointer = local;
-		updateHover(index, event);
-	};
-
-	const onPointerUp = (event: PointerEvent) => {
-		if (!dragging) return;
-		dragging = false;
-		host.classList.remove("is-dragging");
-		if (host.hasPointerCapture(event.pointerId))
-			host.releasePointerCapture(event.pointerId);
-		if (dragged) return;
-		const local = localPoint(event);
-		const point = toModel(local.x, local.y);
-		const index = hitTest(model, grid, point.x, point.y, 12 / transform.scale);
-		select(index);
-		if (index != null) showTooltip(index, local.x, local.y);
-	};
-
-	const onPointerLeave = () => {
-		hoverIndex = null;
-		if (!pinned) hideTooltip();
-		draw();
-	};
-
-	const onWheel = (event: WheelEvent) => {
-		event.preventDefault();
-		const factor = Math.exp(-event.deltaY * 0.0016);
-		const local = localPoint(event);
-		zoomAt(factor, local.x, local.y);
-	};
-
-	const onDoubleClick = () => fit();
-
-	const onKeyDown = (event: KeyboardEvent) => {
-		if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-			event.preventDefault();
-			const current =
-				selectedIndex == null ? -1 : orderedIndices.indexOf(selectedIndex);
-			const nextIndex =
-				event.key === "ArrowRight"
-					? Math.min(orderedIndices.length - 1, current + 1)
-					: Math.max(0, current - 1);
-			const next = orderedIndices[nextIndex];
-			if (next == null) return;
-			select(next);
-			focusCord(next);
-			const point = toScreen(model.cords[next].x0, model.cords[next].y0);
-			showTooltip(next, point.x, point.y);
-			return;
-		}
-		if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-			event.preventDefault();
-			const cord = selectedIndex != null ? model.cords[selectedIndex] : null;
-			const groupIndex = cord
-				? model.groups.findIndex((group) => group.gid === cord.cord.g)
-				: -1;
-			const nextGroup = clamp(
-				groupIndex + (event.key === "ArrowDown" ? 1 : -1),
-				0,
-				model.groups.length - 1,
-			);
-			const group = model.groups[nextGroup];
-			if (!group) return;
-			const member = orderedIndices.find(
-				(index) => model.cords[index].cord.g === group.gid,
-			);
-			if (member == null) return;
-			select(member);
-			focusCord(member);
-			const point = toScreen(model.cords[member].x0, model.cords[member].y0);
-			showTooltip(member, point.x, point.y);
-			return;
-		}
-		if (event.key === "Home" || event.key === "End") {
-			event.preventDefault();
-			const index =
-				orderedIndices[event.key === "Home" ? 0 : orderedIndices.length - 1];
-			if (index == null) return;
-			select(index);
-			focusCord(index);
-			const point = toScreen(model.cords[index].x0, model.cords[index].y0);
-			showTooltip(index, point.x, point.y);
-			return;
-		}
-		if (event.key === "Escape") {
-			select(null);
-			hoverIndex = null;
-			hideTooltip();
-			draw();
-			return;
-		}
-		if (event.key === "+" || event.key === "=") {
-			event.preventDefault();
-			zoomAt(1.35, width / 2, height / 2);
-			return;
-		}
-		if (event.key === "-" || event.key === "_") {
-			event.preventDefault();
-			zoomAt(1 / 1.35, width / 2, height / 2);
-			return;
-		}
-		if (event.key === "0") {
-			event.preventDefault();
-			fit();
-		}
-	};
-
-	const zoomButtons = frame.querySelectorAll<HTMLButtonElement>("[data-zoom]");
-	const onZoomClick = (event: Event) => {
-		const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
-			"[data-zoom]",
-		);
-		if (!button) return;
-		const action = button.dataset.zoom;
-		if (action === "in") zoomAt(1.35, width / 2, height / 2);
-		else if (action === "out") zoomAt(1 / 1.35, width / 2, height / 2);
-		else fit();
-	};
-	zoomButtons.forEach((button) => {
-		button.addEventListener("click", onZoomClick);
-	});
-
-	host.addEventListener("pointerdown", onPointerDown);
-	host.addEventListener("pointermove", onPointerMove);
-	host.addEventListener("pointerup", onPointerUp);
-	host.addEventListener("pointerleave", onPointerLeave);
-	host.addEventListener("wheel", onWheel, { passive: false });
-	host.addEventListener("dblclick", onDoubleClick);
-	host.addEventListener("keydown", onKeyDown);
-	host.addEventListener("pointerenter", () => {
-		if (selectedIndex == null) announce(null);
-	});
-
-	const resizeObserver = new ResizeObserver(() => resize());
-	resizeObserver.observe(host);
-	const stopTheme = onThemeChange(() => {
-		const next = themeColors();
-		diffStyles.differ = next.diff;
-		diffStyles.register_shift = next.shift;
-		diffStyles.single = next.single;
-		draw();
-	});
-
-	const start = performance.now();
-	fit();
-	const renderMs = performance.now() - start;
-	frame.dataset.engine = engine;
-	frame.dataset.cords = String(model.cordCount);
-	frame.dataset.knots = String(model.knotCount);
-	const layoutMs = options.layoutMs ?? 0;
-	frame.dataset.renderMs = renderMs.toFixed(1);
-	frame.dataset.layoutMs = layoutMs.toFixed(1);
-	frame.dataset.totalMs = (renderMs + layoutMs).toFixed(1);
-	if (renderMeta) {
-		setText(
-			renderMeta,
-			`${engine === "canvas" ? "Canvas" : "SVG"} · ${formatInt(model.cordCount)} cords · ${(renderMs + layoutMs).toFixed(1)} ms`,
-		);
 	}
-	host.setAttribute(
-		"aria-label",
-		`Khipu diagram, ${model.cordCount} cords and ${model.knotCount} knots. Use arrow keys to move between cords.`,
-	);
 
-	const handle: DiagramHandle = {
-		engine,
-		setOverlayState(state: OverlayState) {
-			Object.assign(overlayState, state);
-			draw();
-		},
-		fit,
-		destroy() {
-			destroyed = true;
-			resizeObserver.disconnect();
-			stopTheme();
-			host.removeEventListener("pointerdown", onPointerDown);
-			host.removeEventListener("pointermove", onPointerMove);
-			host.removeEventListener("pointerup", onPointerUp);
-			host.removeEventListener("pointerleave", onPointerLeave);
-			host.removeEventListener("wheel", onWheel);
-			host.removeEventListener("dblclick", onDoubleClick);
-			host.removeEventListener("keydown", onKeyDown);
-			zoomButtons.forEach((button) => {
-				button.removeEventListener("click", onZoomClick);
-			});
-			clear(host);
-			hideTooltip();
-		},
-	};
+	private strokeCord(
+		ctx: CanvasRenderingContext2D,
+		geom: CordGeom,
+		start = 0,
+		end = 1,
+	): void {
+		const pts =
+			start === 0 && end === 1 ? geom.pts : slicePolyline(geom.pts, start, end);
+		if (pts.length < 2) return;
+		ctx.beginPath();
+		pts.forEach((point, index) => {
+			if (index === 0) ctx.moveTo(point[0], point[1]);
+			else ctx.lineTo(point[0], point[1]);
+		});
+		ctx.stroke();
+	}
+}
+
+export function mountDiagram(
+	host: HTMLElement,
+	model: DiagramModel,
+	options: DiagramRenderOptions = {},
+): DiagramHandle {
+	const handle: DiagramHandle =
+		model.cords.length > SVG_ENGINE_LIMIT
+			? new CanvasEngine(host, model, options)
+			: new SvgEngine(host, model, options);
+	handle.fit();
 	return handle;
 }
