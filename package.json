@@ -10,7 +10,7 @@
 		"build": "bun run check:projects && bun run check:atlas && astro build",
 		"check": "bun run check:projects && bun run check:atlas && astro check && biome check src/components src/data src/i18n src/lib src/pages src/styles/global.css scripts package.json",
 		"check:projects": "bun scripts/validate-projects.ts",
-		"check:atlas": "bun scripts/validate-atlas-data.ts",
+		"check:atlas": "bun scripts/validate-atlas-data.ts && bun scripts/check-atlas-layout.ts",
 		"preview": "astro preview",
 		"astro": "astro"
 	},
@@ -18,6 +18,8 @@
 		"@astrojs/sitemap": "^3.7.3",
 		"@astrojs/vercel": "^10.0.2",
 		"@tailwindcss/vite": "^4.2.2",
+		"@ui-sdk/core": "^0.1.0-beta.17",
+		"@ui-sdk/web": "^0.1.0-beta.17",
 		"astro": "^6.0.8",
 		"rehype-autolink-headings": "^7.1.0",
 		"rehype-katex": "^7.0.1",

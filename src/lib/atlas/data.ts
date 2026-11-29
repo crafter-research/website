@@ -1,6 +1,31 @@
 export const DATA_BASE = "/atlas/data";
 
-export const INDEX_COLS = [
+export const CORD_COLS_V2 = [
+	"cid",
+	"path",
+	"parent",
+	"level",
+	"seq",
+	"g",
+	"gord",
+	"att",
+	"twist",
+	"len",
+	"pos",
+	"col_okr",
+	"col_kfg",
+	"cstat",
+	"v",
+	"v_okr",
+	"v_kfg",
+	"vstat",
+	"kind",
+	"up",
+	"psrc",
+] as const;
+
+const KNOT_COLS = ["cid", "type", "turns", "pos_cm", "src"] as const;
+const INDEX_COLS = [
 	"id",
 	"prov",
 	"museum",
@@ -14,48 +39,57 @@ export const INDEX_COLS = [
 	"photo",
 	"links",
 	"src",
+	"inv",
+	"names",
+	"plen",
+	"np",
+	"nt",
+	"ns",
+	"nk",
+	"ng",
+] as const;
+const THUMB_COLS = ["id", "maxlen", "plen", "pal", "b"] as const;
+
+export const CORD_KINDS = [
+	"top",
+	"pendant",
+	"subsidiary",
+	"marker",
+	"other",
 ] as const;
 
-export const SOURCE_BITS = [
-	["OKR", 1],
-	["KFG", 2],
-	["KDB", 4],
-	["AS1-AS9", 8],
+export const LINK_KINDS = ["k10a", "k11a", "literature", "alias"] as const;
+
+export const LINK_LABELS = [
+	"lead",
+	"control",
+	"candidate",
+	"exploratory",
+	"literature",
+	"alias",
 ] as const;
 
-export const UTYPE_BITS = [
-	["Banded", 1],
-	["Seriated", 2],
-	["Anomalous", 4],
-	["Decimal", 8],
-	["Census", 16],
-	["Positional", 32],
-	["Summing", 64],
-	["Matching", 128],
-	["Large values", 256],
+export const LINK_TESTS = ["K10a.2", "K10a.1", "K11a.1"] as const;
+
+export const DIFF_CLASSES = [
+	"agree",
+	"differ",
+	"register_shift",
+	"missing",
 ] as const;
 
+export type CordKind = (typeof CORD_KINDS)[number];
+export type DiffClass = (typeof DIFF_CLASSES)[number];
+export type LinkKind = (typeof LINK_KINDS)[number];
+export type LinkLabel = (typeof LINK_LABELS)[number];
+export type LinkTest = (typeof LINK_TESTS)[number];
 export type Tier = "open" | "full";
+export type LinkOrient = "forward" | "reverse" | "undirected";
+export type KnotType = string;
+export type KnotGlyph = "bar" | "ring" | "dot";
+export type Severity = "info" | "warn" | "error";
 
-export interface SourceInfo {
-	name: string;
-	version: string;
-	license: string;
-	doi?: string;
-}
-
-export interface AtlasMeta {
-	v: 1;
-	build: string;
-	tier: Tier;
-	fixture: boolean;
-	palette: Record<string, string>;
-	flags: string[];
-	utypes: string[];
-	sources: SourceInfo[];
-}
-
-export interface IndexRecord {
+export interface IndexEntry {
 	id: string;
 	prov: string | null;
 	museum: string | null;
@@ -69,46 +103,17 @@ export interface IndexRecord {
 	photo: number;
 	links: number;
 	src: number;
+	inv: string;
+	names: string;
+	plen: number | null;
+	np: number;
+	nt: number;
+	ns: number;
+	nk: number;
+	ng: number;
 }
 
-export interface AtlasIndex {
-	v: 1;
-	build: string;
-	tier: Tier;
-	cols: string[];
-	rows: unknown[][];
-}
-
-export interface KhipuMeta {
-	other_names: string[];
-	investigator_num: string;
-	cataloger_prefix: string;
-	museum: string;
-	provenance: string;
-	primary_source: string;
-	urton_archive_num: number | null;
-	n_cords: number;
-	n_pendants: number;
-	n_subsidiaries: number;
-	n_knots: number;
-	n_groups: number;
-}
-
-export interface PrimaryCord {
-	color: string | null;
-	length_cm: number | null;
-}
-
-export type GroupRow = [
-	string,
-	number,
-	number,
-	number | null,
-	number | null,
-	number | null,
-];
-
-export interface Cord {
+export interface CordRow {
 	cid: string;
 	path: string;
 	parent: string | null;
@@ -127,85 +132,97 @@ export interface Cord {
 	v_okr: number | null;
 	v_kfg: number | null;
 	vstat: string;
+	kind: CordKind;
+	up: 0 | 1;
+	psrc: "c" | "p" | null;
 }
 
-export type KnotType = string;
-
-export interface Knot {
-	cid: string;
-	type: KnotType | null;
-	turns: number | null;
-	pos_cm: number | null;
-	src: string | number;
-}
-
-export type KnotGlyph = "bar" | "ring" | "dot";
-
-export function knotGlyphKind(type: KnotType | null): KnotGlyph {
-	if (type == null) return "dot";
-	const upper = type.toUpperCase();
-	if (upper === "L" || upper === "LL" || upper === "BL") return "bar";
-	if (upper === "E" || upper === "EE" || upper === "8") return "ring";
-	return "dot";
-}
-
-export type Severity = "info" | "warn" | "error";
-
-export type FlagRow = [string, string, Severity, string];
-
-export type DiscRow = [
-	string,
-	string,
-	string | number | null,
-	string | number | null,
-	string,
+export type KnotRow = [
+	cid: string,
+	type: KnotType | null,
+	turns: number | null,
+	posCm: number | null,
+	src: number,
 ];
 
-export interface GroupBoundary {
-	gid: string;
-	gap: number;
-	r: number;
-	topq: boolean;
+export type GroupRow = [
+	gid: string,
+	ordinal: number,
+	n: number,
+	start: number | null,
+	end: number | null,
+	gap: number | null,
+];
+
+export type FlagRow = [
+	entity: string,
+	flag: string,
+	severity: Severity,
+	detail: string,
+];
+
+export type DiscRow = [
+	cid: string,
+	field: string,
+	okr: string | number | null,
+	kfg: string | number | null,
+	kind: string,
+];
+
+export interface KhipuMeta {
+	other_names: string[];
+	investigator_num: string;
+	cataloger_prefix: string;
+	museum: string;
+	provenance: string;
+	primary_source: string;
+	urton_archive_num: number | null;
+	n_cords: number;
+	n_pendants: number;
+	n_top: number;
+	n_subsidiaries: number;
+	n_knots: number;
+	n_groups: number;
+	pos_recorded: boolean;
 }
 
-export interface K8Result {
-	rho: number;
-	p_khipu: number;
-	boundaries: [string, number, number, number][];
+export interface PrimaryCord {
+	color: string | null;
+	length_cm: number | null;
 }
 
-export interface Khipu {
+export interface KhipuRecord {
+	v: 2;
 	id: string;
 	meta: KhipuMeta;
 	primary: PrimaryCord;
 	groups: GroupRow[];
-	cords: { cols: string[]; rows: unknown[][] };
-	knots: { cols: string[]; rows: unknown[][] };
+	cords: CordRow[];
+	knots: KnotRow[];
 	flags: FlagRow[];
 	disc: DiscRow[];
-	k8: K8Result | null;
 	links: string[];
 }
 
-export type LinkKind = "k10a" | "k10b" | "literature" | "alias";
-
-export interface KhipuLink {
+export interface AtlasLink {
 	id: string;
 	a: string;
 	b: string;
 	kind: LinkKind;
-	orient: "forward" | "reverse" | "undirected";
+	label: LinkLabel;
+	test: LinkTest | null;
+	orient: LinkOrient;
 	score: number | null;
+	z: number | null;
 	p: number | null;
-	q: number | null;
+	q: null;
 	p_fwer: number | null;
-	cls: string;
+	cls: string | null;
+	note?: string | null;
 	pairs: [string, string, string][];
-	citation?: string;
-	evidence?: string;
 }
 
-export interface PhotoInfo {
+export interface AtlasPhoto {
 	accession: string;
 	credit: string;
 	license: string;
@@ -214,6 +231,63 @@ export interface PhotoInfo {
 	source_url: string;
 	width: number;
 	height: number;
+}
+
+export interface AtlasSource {
+	name: string;
+	version: string;
+	license: string;
+	doi?: string;
+	url?: string;
+	note?: string;
+}
+
+export interface AtlasMeta {
+	v: 2;
+	build: string;
+	tier: Tier;
+	fixture: boolean;
+	palette: Record<string, string>;
+	flags: string[];
+	utypes: string[];
+	sources: AtlasSource[];
+}
+
+export interface ThumbRow {
+	id: string;
+	maxlen: number | null;
+	plen: number | null;
+	pal: string[];
+	b: string;
+}
+
+export interface AuditDiscEntry {
+	kid: string;
+	cid: string;
+	field: string;
+	okr: string | null;
+	kfg: string | null;
+	kind: string;
+}
+
+export interface AuditFlagEntry {
+	kid: string;
+	entity: string;
+	flag: string;
+	sev: string;
+	detail: string;
+}
+
+export interface AuditData {
+	v: 2;
+	disc: AuditDiscEntry[];
+	flags: AuditFlagEntry[];
+}
+
+const KHIPU_ID = /^KH\d{4}$/;
+
+export function isValidKhipuId(value: unknown): value is string {
+	return typeof value === "string" && KHIPU_ID.test(value);
 }
 
 export function isHttpsUrl(value: unknown): value is string {
@@ -226,40 +300,12 @@ export function isHttpsUrl(value: unknown): value is string {
 	}
 }
 
-export function bitsToNames(
-	bits: number,
-	table: readonly (readonly [string, number])[],
-): string[] {
-	return table.filter(([, bit]) => (bits & bit) !== 0).map(([name]) => name);
-}
-
-export function sourceNames(bits: number): string[] {
-	return bitsToNames(bits, SOURCE_BITS);
-}
-
-export function utypeLabels(bits: number | null, meta: AtlasMeta): string[] {
-	if (bits == null) return [];
-	return meta.utypes.filter((_, index) => ((bits ?? 0) & (1 << index)) !== 0);
-}
-
-export function flagLabels(bits: number, meta: AtlasMeta): string[] {
-	return meta.flags.filter((_, index) => (bits & (1 << index)) !== 0);
-}
-
-export function formatCm(value: number | null | undefined): string {
-	if (value == null || !Number.isFinite(value)) return "-";
-	return `${value.toFixed(1)} cm`;
-}
-
-export function formatInt(value: number | null | undefined): string {
-	if (value == null || !Number.isFinite(value)) return "-";
-	return new Intl.NumberFormat("en-US").format(value);
-}
-
-export function formatP(value: number | null | undefined): string {
-	if (value == null || !Number.isFinite(value)) return "-";
-	if (value < 0.0001) return "< 0.0001";
-	return value.toFixed(4);
+export function knotGlyphKind(type: KnotType | null): KnotGlyph {
+	if (type == null) return "dot";
+	const upper = type.trim().toUpperCase();
+	if (upper === "L" || upper === "LL" || upper === "BL") return "bar";
+	if (upper === "E" || upper === "EE" || upper === "8") return "ring";
+	return "dot";
 }
 
 export function formatScore(value: number | null | undefined): string {
@@ -269,278 +315,450 @@ export function formatScore(value: number | null | undefined): string {
 	return fixed.endsWith(".") ? fixed.slice(0, -1) : fixed;
 }
 
-export function orientLabel(orient: KhipuLink["orient"]): string {
-	if (orient === "reverse") return "reverse";
-	if (orient === "undirected") return "undirected";
-	return "forward";
+export function classifyCordDiff(
+	row: CordRow,
+	disc: readonly DiscRow[] = [],
+): DiffClass {
+	const own = disc.find((entry) => entry[0] === row.cid);
+	if (own) {
+		const kind = own[4];
+		if (kind === "register_shift" || kind === "missing" || kind === "differ") {
+			return kind;
+		}
+		return "differ";
+	}
+	if (row.vstat === "register_shift") return "register_shift";
+	if (row.vstat === "differ" || row.cstat === "both_differ") return "differ";
+	return "agree";
 }
 
-export function tierLabel(tier: Tier): string {
-	return tier === "full" ? "Full corpus" : "Open tier";
+function asRecord(value: unknown): Record<string, unknown> {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return {};
+	}
+	return value as Record<string, unknown>;
 }
 
-function num(value: unknown): number {
-	return typeof value === "number" && Number.isFinite(value) ? value : 0;
+function asRows(value: unknown): unknown[][] {
+	if (!Array.isArray(value)) return [];
+	return value.filter((row): row is unknown[] => Array.isArray(row));
 }
 
-function numOrNull(value: unknown): number | null {
-	return typeof value === "number" && Number.isFinite(value) ? value : null;
+function asCols(value: unknown, fallback: readonly string[]): string[] {
+	if (!Array.isArray(value)) return [...fallback];
+	const cols = value.filter((col): col is string => typeof col === "string");
+	return cols.length > 0 ? cols : [...fallback];
 }
 
-function str(value: unknown): string {
+function asText(value: unknown): string {
 	return typeof value === "string" ? value : "";
 }
 
-function strOrNull(value: unknown): string | null {
-	return typeof value === "string" ? value : null;
+function asMaybeText(value: unknown): string | null {
+	return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-export function toObjects(
-	cols: string[],
-	rows: unknown[][],
-): Record<string, unknown>[] {
-	return rows.map((row) => {
-		const record: Record<string, unknown> = {};
-		for (let i = 0; i < cols.length; i++) record[cols[i]] = row[i];
-		return record;
-	});
+function asNumber(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-export function parseIndex(index: AtlasIndex): IndexRecord[] {
-	const cols = index.cols.length ? index.cols : [...INDEX_COLS];
-	return index.rows.map((row) => {
-		const record = toObjects(cols, [row])[0];
-		return {
-			id: str(record.id),
-			prov: strOrNull(record.prov),
-			museum: strOrNull(record.museum),
-			prefix: strOrNull(record.prefix),
-			archive: numOrNull(record.archive),
-			utype: numOrNull(record.utype),
-			n: num(record.n),
-			nv: num(record.nv),
-			flags: num(record.flags),
-			disc: num(record.disc),
-			photo: num(record.photo),
-			links: num(record.links),
-			src: num(record.src),
-		};
-	});
+function asMaybeNumber(value: unknown): number | null {
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export function parseCords(khipu: Khipu): Cord[] {
-	const cols = khipu.cords.cols;
-	return khipu.cords.rows.map((row) => {
-		const r = toObjects(cols, [row])[0];
-		return {
-			cid: str(r.cid),
-			path: str(r.path) || str(r.cid),
-			parent: strOrNull(r.parent),
-			level: num(r.level),
-			seq: num(r.seq),
-			g: strOrNull(r.g),
-			gord: num(r.gord),
-			att: strOrNull(r.att),
-			twist: strOrNull(r.twist),
-			len: numOrNull(r.len),
-			pos: numOrNull(r.pos),
-			col_okr: strOrNull(r.col_okr),
-			col_kfg: strOrNull(r.col_kfg),
-			cstat: str(r.cstat),
-			v: numOrNull(r.v),
-			v_okr: numOrNull(r.v_okr),
-			v_kfg: numOrNull(r.v_kfg),
-			vstat: str(r.vstat),
-		};
-	});
+function asStringList(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return value.filter((item): item is string => typeof item === "string");
 }
 
-export function parseKnots(khipu: Khipu): Knot[] {
-	const cols = khipu.knots.cols;
-	return khipu.knots.rows.map((row) => {
-		const r = toObjects(cols, [row])[0];
-		const src = r.src;
-		return {
-			cid: str(r.cid),
-			type: strOrNull(r.type),
-			turns: numOrNull(r.turns),
-			pos_cm: numOrNull(r.pos_cm),
-			src: typeof src === "string" ? src : num(src),
-		};
-	});
-}
-
-export function parseGroups(khipu: Khipu): GroupRow[] {
-	return khipu.groups
-		.filter(
-			(group): group is GroupRow => Array.isArray(group) && group.length >= 6,
-		)
-		.map((group) => [
-			str(group[0]),
-			num(group[1]),
-			num(group[2]),
-			numOrNull(group[3]),
-			numOrNull(group[4]),
-			numOrNull(group[5]),
-		]);
-}
-
-export function parseK8(khipu: Khipu): K8Result | null {
-	if (!khipu.k8) return null;
-	return {
-		rho: num(khipu.k8.rho),
-		p_khipu: num(khipu.k8.p_khipu),
-		boundaries: khipu.k8.boundaries.map((boundary) => [
-			str(boundary[0]),
-			num(boundary[1]),
-			num(boundary[2]),
-			boundary[3] ? 1 : 0,
-		]),
+function cellReader(cols: readonly string[], row: unknown[]) {
+	return (name: string): unknown => {
+		const index = cols.indexOf(name);
+		return index >= 0 ? row[index] : undefined;
 	};
 }
 
-export function parseFlags(khipu: Khipu): FlagRow[] {
-	return khipu.flags
-		.filter((flag): flag is FlagRow => Array.isArray(flag) && flag.length >= 4)
-		.map((flag) => [
-			str(flag[0]),
-			str(flag[1]),
-			flag[2] === "warn" || flag[2] === "error" ? flag[2] : "info",
-			str(flag[3]),
-		]);
+function cordKindOf(value: unknown): CordKind {
+	return typeof value === "string" &&
+		(CORD_KINDS as readonly string[]).includes(value)
+		? (value as CordKind)
+		: "other";
 }
 
-export function parseDisc(khipu: Khipu): DiscRow[] {
-	return khipu.disc
-		.filter((disc): disc is DiscRow => Array.isArray(disc) && disc.length >= 5)
-		.map((disc) => [
-			str(disc[0]),
-			str(disc[1]),
-			disc[2] ?? null,
-			disc[3] ?? null,
-			str(disc[4]),
-		]);
+function linkKindOf(value: unknown): LinkKind {
+	return typeof value === "string" &&
+		(LINK_KINDS as readonly string[]).includes(value)
+		? (value as LinkKind)
+		: "literature";
 }
 
-export function parseLinks(raw: unknown): KhipuLink[] {
-	if (!Array.isArray(raw)) return [];
-	return raw.map((entry) => {
-		const link = entry as Partial<KhipuLink>;
+function linkLabelOf(value: unknown): LinkLabel {
+	return typeof value === "string" &&
+		(LINK_LABELS as readonly string[]).includes(value)
+		? (value as LinkLabel)
+		: "literature";
+}
+
+function linkTestOf(value: unknown): LinkTest | null {
+	return typeof value === "string" &&
+		(LINK_TESTS as readonly string[]).includes(value)
+		? (value as LinkTest)
+		: null;
+}
+
+function orientOf(value: unknown): LinkOrient {
+	if (value === "reverse") return "reverse";
+	if (value === "undirected") return "undirected";
+	return "forward";
+}
+
+function severityOf(value: unknown): Severity {
+	return value === "warn" || value === "error" ? value : "info";
+}
+
+function toCord(cols: readonly string[], row: unknown[]): CordRow {
+	const cell = cellReader(cols, row);
+	const up = cell("up") === 1 ? 1 : 0;
+	const psrc =
+		cell("psrc") === "c" || cell("psrc") === "p" ? cell("psrc") : null;
+	return {
+		cid: asText(cell("cid")),
+		path: asText(cell("path")),
+		parent: asMaybeText(cell("parent")),
+		level: asNumber(cell("level")),
+		seq: asNumber(cell("seq")),
+		g: asMaybeText(cell("g")),
+		gord: asNumber(cell("gord")),
+		att: asMaybeText(cell("att")),
+		twist: asMaybeText(cell("twist")),
+		len: asMaybeNumber(cell("len")),
+		pos: asMaybeNumber(cell("pos")),
+		col_okr: asMaybeText(cell("col_okr")),
+		col_kfg: asMaybeText(cell("col_kfg")),
+		cstat: asText(cell("cstat")) || "none",
+		v: asMaybeNumber(cell("v")),
+		v_okr: asMaybeNumber(cell("v_okr")),
+		v_kfg: asMaybeNumber(cell("v_kfg")),
+		vstat: asText(cell("vstat")) || "none",
+		kind: cordKindOf(cell("kind")),
+		up,
+		psrc: psrc as "c" | "p" | null,
+	};
+}
+
+function toKnot(cols: readonly string[], row: unknown[]): KnotRow {
+	const cell = cellReader(cols, row);
+	const turns = asMaybeNumber(cell("turns"));
+	const posCm = asMaybeNumber(cell("pos_cm"));
+	return [
+		asText(cell("cid")),
+		asMaybeText(cell("type")),
+		turns,
+		posCm,
+		asNumber(cell("src")),
+	];
+}
+
+function toGroup(value: unknown): GroupRow | null {
+	if (!Array.isArray(value) || value.length < 6) return null;
+	return [
+		asText(value[0]),
+		asNumber(value[1]),
+		asNumber(value[2]),
+		asMaybeNumber(value[3]),
+		asMaybeNumber(value[4]),
+		asMaybeNumber(value[5]),
+	];
+}
+
+function toFlag(value: unknown): FlagRow | null {
+	if (!Array.isArray(value) || value.length < 4) return null;
+	return [
+		asText(value[0]),
+		asText(value[1]),
+		severityOf(value[2]),
+		asText(value[3]),
+	];
+}
+
+function toDisc(value: unknown): DiscRow | null {
+	if (!Array.isArray(value) || value.length < 5) return null;
+	const okr = value[2];
+	const kfg = value[3];
+	return [
+		asText(value[0]),
+		asText(value[1]),
+		typeof okr === "number" || typeof okr === "string" ? okr : null,
+		typeof kfg === "number" || typeof kfg === "string" ? kfg : null,
+		asText(value[4]),
+	];
+}
+
+function toPair(value: unknown): [string, string, string] | null {
+	if (!Array.isArray(value) || value.length < 2) return null;
+	const [a, b, kind] = value;
+	if (typeof a !== "string" || typeof b !== "string") return null;
+	return [a, b, typeof kind === "string" ? kind : ""];
+}
+
+export function parseIndexJson(raw: unknown): IndexEntry[] {
+	const payload = asRecord(raw);
+	const cols = asCols(payload.cols, INDEX_COLS);
+	return asRows(payload.rows).map((row) => {
+		const cell = cellReader(cols, row);
 		return {
-			id: str(link.id),
-			a: str(link.a),
-			b: str(link.b),
-			kind: (link.kind ?? "literature") as LinkKind,
-			orient:
-				link.orient === "reverse"
-					? "reverse"
-					: link.orient === "undirected"
-						? "undirected"
-						: "forward",
-			score: numOrNull(link.score),
-			p: numOrNull(link.p),
-			q: numOrNull(link.q),
-			p_fwer: numOrNull(link.p_fwer),
-			cls: str(link.cls),
-			pairs: Array.isArray(link.pairs)
-				? link.pairs
-						.filter(
-							(pair): pair is [string, string, string] =>
-								Array.isArray(pair) && pair.length >= 2,
-						)
-						.map((pair) => [str(pair[0]), str(pair[1]), str(pair[2] ?? "")])
-				: [],
-			citation: typeof link.citation === "string" ? link.citation : undefined,
-			evidence: typeof link.evidence === "string" ? link.evidence : undefined,
+			id: asText(cell("id")),
+			prov: asMaybeText(cell("prov")),
+			museum: asMaybeText(cell("museum")),
+			prefix: asMaybeText(cell("prefix")),
+			archive: asMaybeNumber(cell("archive")),
+			utype: asMaybeNumber(cell("utype")),
+			n: asNumber(cell("n")),
+			nv: asNumber(cell("nv")),
+			flags: asNumber(cell("flags")),
+			disc: asNumber(cell("disc")),
+			photo: asNumber(cell("photo")),
+			links: asNumber(cell("links")),
+			src: asNumber(cell("src")),
+			inv: asText(cell("inv")),
+			names: asText(cell("names")),
+			plen: asMaybeNumber(cell("plen")),
+			np: asNumber(cell("np")),
+			nt: asNumber(cell("nt")),
+			ns: asNumber(cell("ns")),
+			nk: asNumber(cell("nk")),
+			ng: asNumber(cell("ng")),
 		};
 	});
 }
 
-export function parsePhotos(raw: unknown): Record<string, PhotoInfo> {
-	if (!raw || typeof raw !== "object") return {};
-	const out: Record<string, PhotoInfo> = {};
-	for (const [id, value] of Object.entries(
-		raw as Record<string, Partial<PhotoInfo>>,
-	)) {
+export function parseKhipuJson(raw: unknown): KhipuRecord {
+	const payload = asRecord(raw);
+	const meta = asRecord(payload.meta);
+	const primary = asRecord(payload.primary);
+	const cordBlock = asRecord(payload.cords);
+	const knotBlock = asRecord(payload.knots);
+	const cordCols = asCols(cordBlock.cols, CORD_COLS_V2);
+	const knotCols = asCols(knotBlock.cols, KNOT_COLS);
+	return {
+		v: 2,
+		id: asText(payload.id),
+		meta: {
+			other_names: asStringList(meta.other_names),
+			investigator_num: asText(meta.investigator_num),
+			cataloger_prefix: asText(meta.cataloger_prefix),
+			museum: asText(meta.museum),
+			provenance: asText(meta.provenance),
+			primary_source: asText(meta.primary_source),
+			urton_archive_num: asMaybeNumber(meta.urton_archive_num),
+			n_cords: asNumber(meta.n_cords),
+			n_pendants: asNumber(meta.n_pendants),
+			n_top: asNumber(meta.n_top),
+			n_subsidiaries: asNumber(meta.n_subsidiaries),
+			n_knots: asNumber(meta.n_knots),
+			n_groups: asNumber(meta.n_groups),
+			pos_recorded: meta.pos_recorded === true,
+		},
+		primary: {
+			color: asMaybeText(primary.color),
+			length_cm: asMaybeNumber(primary.length_cm),
+		},
+		groups: (Array.isArray(payload.groups) ? payload.groups : [])
+			.map(toGroup)
+			.filter((group): group is GroupRow => group !== null),
+		cords: asRows(cordBlock.rows).map((row) => toCord(cordCols, row)),
+		knots: asRows(knotBlock.rows).map((row) => toKnot(knotCols, row)),
+		flags: (Array.isArray(payload.flags) ? payload.flags : [])
+			.map(toFlag)
+			.filter((flag): flag is FlagRow => flag !== null),
+		disc: (Array.isArray(payload.disc) ? payload.disc : [])
+			.map(toDisc)
+			.filter((disc): disc is DiscRow => disc !== null),
+		links: asStringList(payload.links),
+	};
+}
+
+function parseLinks(raw: unknown): AtlasLink[] {
+	const payload = asRecord(raw);
+	const entries = Array.isArray(payload.links) ? payload.links : [];
+	return entries.map((entry) => {
+		const link = asRecord(entry);
+		const pairs = Array.isArray(link.pairs) ? link.pairs : [];
+		return {
+			id: asText(link.id),
+			a: asText(link.a),
+			b: asText(link.b),
+			kind: linkKindOf(link.kind),
+			label: linkLabelOf(link.label),
+			test: linkTestOf(link.test),
+			orient: orientOf(link.orient),
+			score: asMaybeNumber(link.score),
+			z: asMaybeNumber(link.z),
+			p: asMaybeNumber(link.p),
+			q: null,
+			p_fwer: asMaybeNumber(link.p_fwer),
+			cls: asMaybeText(link.cls),
+			note: asMaybeText(link.note),
+			pairs: pairs
+				.map(toPair)
+				.filter((pair): pair is [string, string, string] => pair !== null),
+		};
+	});
+}
+
+function parsePhotos(raw: unknown): Record<string, AtlasPhoto> {
+	const out: Record<string, AtlasPhoto> = {};
+	for (const [id, value] of Object.entries(asRecord(raw))) {
+		const photo = asRecord(value);
 		out[id] = {
-			accession: str(value.accession),
-			credit: str(value.credit),
-			license: str(value.license),
-			license_url: str(value.license_url),
-			image_url: str(value.image_url),
-			source_url: str(value.source_url),
-			width: num(value.width),
-			height: num(value.height),
+			accession: asText(photo.accession),
+			credit: asText(photo.credit),
+			license: asText(photo.license),
+			license_url: asText(photo.license_url),
+			image_url: asText(photo.image_url),
+			source_url: asText(photo.source_url),
+			width: asNumber(photo.width),
+			height: asNumber(photo.height),
 		};
 	}
 	return out;
 }
 
+export function parseThumbsJson(raw: unknown): ThumbRow[] {
+	const payload = asRecord(raw);
+	const cols = asCols(payload.cols, THUMB_COLS);
+	return asRows(payload.rows).map((row) => {
+		const cell = cellReader(cols, row);
+		const pal = cell("pal");
+		const codes = Array.isArray(pal)
+			? asStringList(pal)
+			: asText(pal)
+					.split(",")
+					.map((code) => code.trim())
+					.filter((code) => code.length > 0);
+		return {
+			id: asText(cell("id")),
+			maxlen: asMaybeNumber(cell("maxlen")),
+			plen: asMaybeNumber(cell("plen")),
+			pal: codes,
+			b: asText(cell("b")),
+		};
+	});
+}
+
+export function parseAuditJson(raw: unknown): AuditData {
+	const payload = asRecord(raw);
+	const discBlock = asRecord(payload.disc);
+	const flagBlock = asRecord(payload.flags);
+	const discCols = asCols(discBlock.cols, [
+		"kid",
+		"cid",
+		"field",
+		"okr",
+		"kfg",
+		"kind",
+	]);
+	const flagCols = asCols(flagBlock.cols, [
+		"kid",
+		"entity",
+		"flag",
+		"severity",
+		"detail",
+	]);
+	return {
+		v: 2,
+		disc: asRows(discBlock.rows).map((row) => {
+			const cell = cellReader(discCols, row);
+			return {
+				kid: asText(cell("kid")),
+				cid: asText(cell("cid")),
+				field: asText(cell("field")),
+				okr: asMaybeText(cell("okr")),
+				kfg: asMaybeText(cell("kfg")),
+				kind: asText(cell("kind")),
+			};
+		}),
+		flags: asRows(flagBlock.rows).map((row) => {
+			const cell = cellReader(flagCols, row);
+			return {
+				kid: asText(cell("kid")),
+				entity: asText(cell("entity")),
+				flag: asText(cell("flag")),
+				sev: asText(cell("severity")),
+				detail: asText(cell("detail")),
+			};
+		}),
+	};
+}
+
 const cache = new Map<string, Promise<unknown>>();
 
-export function fetchJson<T>(path: string): Promise<T> {
+function fetchJson(path: string): Promise<unknown> {
 	const cached = cache.get(path);
-	if (cached) return cached as Promise<T>;
+	if (cached) return cached;
 	const request = fetch(path, { headers: { accept: "application/json" } }).then(
 		(response) => {
 			if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-			return response.json() as Promise<T>;
+			return response.json() as Promise<unknown>;
 		},
 	);
 	request.catch(() => cache.delete(path));
 	cache.set(path, request);
-	return request as Promise<T>;
+	return request;
 }
 
-export function loadMeta(): Promise<AtlasMeta> {
-	return fetchJson<AtlasMeta>(`${DATA_BASE}/meta.json`);
+export async function fetchMeta(): Promise<AtlasMeta> {
+	const payload = asRecord(await fetchJson(`${DATA_BASE}/meta.json`));
+	const sources = Array.isArray(payload.sources) ? payload.sources : [];
+	return {
+		v: 2,
+		build: asText(payload.build),
+		tier: payload.tier === "full" ? "full" : "open",
+		fixture: payload.fixture === true,
+		palette: Object.fromEntries(
+			Object.entries(asRecord(payload.palette)).filter(
+				(entry): entry is [string, string] => typeof entry[1] === "string",
+			),
+		),
+		flags: asStringList(payload.flags),
+		utypes: asStringList(payload.utypes),
+		sources: sources.map((source) => {
+			const item = asRecord(source);
+			return {
+				name: asText(item.name),
+				version: asText(item.version),
+				license: asText(item.license),
+				doi: asMaybeText(item.doi) ?? undefined,
+				url: asMaybeText(item.url) ?? undefined,
+				note: asMaybeText(item.note) ?? undefined,
+			};
+		}),
+	};
 }
 
-export function loadIndex(): Promise<AtlasIndex> {
-	return fetchJson<AtlasIndex>(`${DATA_BASE}/index.json`);
+export async function fetchIndex(): Promise<IndexEntry[]> {
+	return parseIndexJson(await fetchJson(`${DATA_BASE}/index.json`));
 }
 
-export function loadKhipu(id: string): Promise<Khipu> {
-	return fetchJson<Khipu>(`${DATA_BASE}/k/${encodeURIComponent(id)}.json`);
+export async function fetchKhipu(id: string): Promise<KhipuRecord> {
+	if (!isValidKhipuId(id)) throw new Error(`invalid khipu id: ${String(id)}`);
+	return parseKhipuJson(
+		await fetchJson(`${DATA_BASE}/k/${encodeURIComponent(id)}.json`),
+	);
 }
 
-export function loadLinks(): Promise<unknown> {
-	return fetchJson<unknown>(`${DATA_BASE}/links.json`);
+export async function fetchLinks(): Promise<AtlasLink[]> {
+	return parseLinks(await fetchJson(`${DATA_BASE}/links.json`));
 }
 
-export async function loadPhotos(): Promise<Record<string, PhotoInfo>> {
-	return parsePhotos(await fetchJson<unknown>(`${DATA_BASE}/photos.json`));
+export async function fetchPhotos(): Promise<Record<string, AtlasPhoto>> {
+	return parsePhotos(await fetchJson(`${DATA_BASE}/photos.json`));
 }
 
-export function counterpart(
-	link: KhipuLink,
-	id: string,
-): { other: string; side: "a" | "b" } | null {
-	if (link.a === id) return { other: link.b, side: "a" };
-	if (link.b === id) return { other: link.a, side: "b" };
-	return null;
+export async function fetchThumbs(): Promise<ThumbRow[]> {
+	return parseThumbsJson(await fetchJson(`${DATA_BASE}/thumbs.json`));
 }
 
-export function linkKindLabel(kind: LinkKind): string {
-	if (kind === "k10a") return "K10a";
-	if (kind === "k10b") return "K10b";
-	if (kind === "alias") return "Alias";
-	return "Literature";
-}
-
-export function severityRank(severity: Severity): number {
-	return severity === "error" ? 3 : severity === "warn" ? 2 : 1;
-}
-
-export const DISC_KINDS = [
-	"differ",
-	"register_shift",
-	"missing",
-	"digit",
-	"kfg_changelog",
-	"other",
-] as const;
-
-export function isDiscDiff(kind: string): boolean {
-	return (DISC_KINDS as readonly string[]).includes(kind);
+export async function fetchAudit(): Promise<AuditData> {
+	return parseAuditJson(await fetchJson(`${DATA_BASE}/audit.json`));
 }
