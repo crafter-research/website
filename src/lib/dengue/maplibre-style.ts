@@ -95,24 +95,24 @@ export function getRamp(light: boolean) {
 				base: "#fafdfb",
 				ink: "#07100d",
 				hair: "rgba(23, 63, 49, 0.42)",
-				nd: "#e6efe9",
-				c1: "#dcebe2",
-				c2: "#b4d2c1",
-				c3: "#7aae93",
-				c4: "#468065",
-				c5: "#24523f",
+				nd: "#e4ede7",
+				c1: "#62a986",
+				c2: "#c8b948",
+				c3: "#df9d34",
+				c4: "#d86b42",
+				c5: "#bc3822",
 				anom: "#b8432a",
 			}
 		: {
 				base: "#040a08",
 				ink: "#eef4ec",
-				hair: "rgba(207, 231, 210, 0.32)",
+				hair: "rgba(207, 231, 210, 0.34)",
 				nd: "#101c17",
-				c1: "#12231c",
-				c2: "#274739",
-				c3: "#4c7a64",
-				c4: "#88b69d",
-				c5: "#cfe7d2",
+				c1: "#246145",
+				c2: "#8f832d",
+				c3: "#c98b2c",
+				c4: "#da6843",
+				c5: "#e64a33",
 				anom: "#f08a6b",
 			};
 }
@@ -212,11 +212,24 @@ export function distFillExpr(light: boolean): ExpressionSpecification {
 		r.c2,
 		200,
 		r.c3,
-		600,
+		450,
 		r.c4,
-		1200,
+		900,
 		r.c5,
 	];
+}
+
+export interface NearbyDistrict {
+	prop: DistProps;
+	distKm: number;
+}
+
+function tierClass(inc100k: number): string {
+	if (inc100k >= 900) return "is-c5";
+	if (inc100k >= 450) return "is-c4";
+	if (inc100k >= 200) return "is-c3";
+	if (inc100k >= 50) return "is-c2";
+	return "is-c1";
 }
 
 export function renderMapChrome(opts: {
@@ -229,6 +242,10 @@ export function renderMapChrome(opts: {
 	pinLabel: string | null;
 	zeroCaseLocation: { deptLabel: string; deptKey: string } | null;
 	distsData: GeoCollection<DistProps> | null;
+	nearbyDists: NearbyDistrict[];
+	radiusKm: number;
+	hasRadius: boolean;
+	onRadiusChange: (km: number) => void;
 	onSelect: (key: string) => void;
 	onFocusDistrict: (p: DistProps) => void;
 }) {
@@ -242,6 +259,10 @@ export function renderMapChrome(opts: {
 		pinLabel,
 		zeroCaseLocation,
 		distsData,
+		nearbyDists,
+		radiusKm,
+		hasRadius,
+		onRadiusChange,
 		onSelect,
 		onFocusDistrict,
 	} = opts;
@@ -249,6 +270,7 @@ export function renderMapChrome(opts: {
 	const insetEl = document.getElementById("db-map-inset");
 	const hotspotsEl = document.getElementById("db-dist-hotspots");
 	const distCardEl = document.getElementById("db-dist-card");
+	const nearbyEl = document.getElementById("db-nearby-card");
 
 	if (distCardEl) {
 		if (!selectedDist && !zeroCaseLocation) {
@@ -317,17 +339,92 @@ export function renderMapChrome(opts: {
 		}
 	}
 
+	if (nearbyEl) {
+		if (!hasRadius || !distsData) {
+			nearbyEl.innerHTML = "";
+		} else {
+			const topNearby = nearbyDists.slice(0, 10);
+			nearbyEl.innerHTML = `
+				<div class="db-nearby-card">
+					<div class="db-nearby-head">
+						<div>
+							<span class="db-kicker-mini">Radio de ${radiusKm} km</span>
+							<strong>${nearbyDists.length} ${nearbyDists.length === 1 ? "distrito INEI" : "distritos INEI"} en tu entorno</strong>
+						</div>
+						<div class="dg-controls" style="margin:0">
+							${[3, 5, 10]
+								.map(
+									(km) =>
+										`<button type="button" class="dg-chip${km === radiusKm ? " active" : ""}" data-radius-km="${km}">${km} km</button>`,
+								)
+								.join("")}
+						</div>
+					</div>
+					<div class="dg-inset-rows">
+						${
+							topNearby.length
+								? topNearby
+										.map(({ prop: p, distKm }) => {
+											const act = selectedDist?.id === p.id ? " active" : "";
+											const dLbl = distKm === 0 ? "Aquí" : `${fmt1(distKm)} km`;
+											return `<button type="button" class="dg-inset-row${act}" data-nearby-dist="${p.id}">
+												<span class="db-nearby-name"><i class="db-sem-dot ${tierClass(p.inc100k)}"></i>${p.name}</span>
+												<span class="mono">${fmt1(p.inc100k)}/100k · ${p.casesLabel} · ${dLbl}</span>
+											</button>`;
+										})
+										.join("")
+								: `<div class="db-nearby-empty">Sin distritos con casos reportados en este radio (prueba ampliar a 10 km).</div>`
+						}
+					</div>
+					<p class="db-nearby-note">
+						Datos oficiales agregados por distrito INEI (no por calle). El anillo muestra los distritos que intersectan ${radiusKm} km desde tu punto.
+					</p>
+				</div>
+			`;
+			nearbyEl
+				.querySelectorAll<HTMLButtonElement>("[data-radius-km]")
+				.forEach((b) => {
+					b.addEventListener("click", () => {
+						const km = Number(b.dataset.radiusKm);
+						if (km) onRadiusChange(km);
+					});
+				});
+			nearbyEl
+				.querySelectorAll<HTMLButtonElement>("[data-nearby-dist]")
+				.forEach((b) => {
+					b.addEventListener("click", () => {
+						const hit = distsData.features.find(
+							(f) => f.properties.id === b.dataset.nearbyDist,
+						);
+						if (hit) onFocusDistrict(hit.properties);
+					});
+				});
+		}
+	}
+
 	if (legendEl) {
-		const cfg =
-			level === "districts" ? DASH_LEGEND.inc100k : DASH_LEGEND[metric];
-		legendEl.innerHTML = `
-			<div class="dg-legend-unit">${level === "districts" ? "Incidencia distrital / 100 mil hab. (573 distritos INEI)" : cfg.unit}</div>
-			<div class="dg-legend">
-				<i class="r1"></i><i class="r2"></i><i class="r3"></i><i class="r4"></i><i class="r5"></i>
-				<span class="dg-legend-nd"><i class="rnd"></i>s/d</span>
-			</div>
-			<div class="dg-legend-ticks">${cfg.ticks.map((t) => `<span>${t}</span>`).join("")}<span>0</span></div>
-		`;
+		if (level === "districts") {
+			legendEl.innerHTML = `
+				<div class="dg-legend-unit">Semáforo de actividad distrital · casos / 100 mil hab. (573 distritos INEI)</div>
+				<div class="dg-legend db-sem-legend">
+					<i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i>
+					<span class="dg-legend-nd"><i class="rnd"></i>s/d</span>
+				</div>
+				<div class="dg-legend-ticks">
+					<span>Baja (&lt;50)</span><span>Mod. (50)</span><span>Alta (200)</span><span>Alta+ (450)</span><span>Muy alta (900+)</span><span>0</span>
+				</div>
+			`;
+		} else {
+			const cfg = DASH_LEGEND[metric];
+			legendEl.innerHTML = `
+				<div class="dg-legend-unit">${cfg.unit}</div>
+				<div class="dg-legend db-sem-legend">
+					<i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i>
+					<span class="dg-legend-nd"><i class="rnd"></i>s/d</span>
+				</div>
+				<div class="dg-legend-ticks">${cfg.ticks.map((t) => `<span>${t}</span>`).join("")}<span>0</span></div>
+			`;
+		}
 	}
 
 	if (hotspotsEl) {

@@ -5,7 +5,15 @@ import {
 	setWorkerUrl,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { fetchCachedJson, geocodePeruAddress, pointInGeometry } from "./geo";
+import {
+	circlePolygonGeoJson,
+	fetchCachedJson,
+	geocodePeruAddress,
+	loadSavedLocation,
+	minDistToGeometryKm,
+	pointInGeometry,
+	saveLastLocation,
+} from "./geo";
 import {
 	type DeptProps,
 	type DistProps,
@@ -15,6 +23,7 @@ import {
 	getRamp,
 	isLightTheme,
 	LIMA_METRO_BOUNDS,
+	type NearbyDistrict,
 	PERU_BOUNDS,
 	renderMapChrome,
 } from "./maplibre-style";
@@ -43,6 +52,7 @@ export interface MapController {
 	setLevel: (level: MapLevel) => Promise<void>;
 	zoomPreset: (preset: string) => Promise<void>;
 	selectDistrictBySlug: (slug: string) => Promise<void>;
+	restoreSavedLocation: () => Promise<boolean>;
 	locateUser: () => Promise<void>;
 	zoomIn: () => void;
 	zoomOut: () => void;
@@ -56,6 +66,21 @@ const slugify = (s: string) =>
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-|-$/g, "");
+
+const distSlug = (p: DistProps) => `${slugify(p.name)}-${slugify(p.dept)}`;
+
+const findDistrictBySlug = (
+	ds: GeoCollection<DistProps>,
+	slug: string,
+): DistProps | null => {
+	const target = slugify(slug);
+	const exact = ds.features.find((f) => distSlug(f.properties) === target);
+	if (exact) return exact.properties;
+	const byName = ds.features
+		.filter((f) => slugify(f.properties.name) === target)
+		.sort((a, b) => b.properties.cases - a.properties.cases);
+	return byName[0]?.properties ?? null;
+};
 
 const updateUrlParams = (params: {
 	zona?: string | null;
@@ -97,6 +122,9 @@ export function createDashboardMap(
 	let selectedDist: DistProps | null = null;
 	let pinLabel: string | null = null;
 	let zeroCaseLocation: { deptLabel: string; deptKey: string } | null = null;
+	let radiusCenter: [number, number] | null = null;
+	let radiusKm = 5;
+	let nearbyDists: NearbyDistrict[] = [];
 	let deptsData: GeoCollection<DeptProps> | null = null;
 	let distsData: GeoCollection<DistProps> | null = null;
 	let distsAttached = false;
@@ -266,6 +294,12 @@ export function createDashboardMap(
 			map.setPaintProperty("user-pin", "circle-color", r.anom);
 			map.setPaintProperty("user-pin", "circle-stroke-color", r.base);
 		}
+		if (map.getLayer("radius-line")) {
+			map.setPaintProperty("radius-line", "line-color", r.ink);
+		}
+		if (map.getLayer("radius-fill")) {
+			map.setPaintProperty("radius-fill", "fill-color", r.ink);
+		}
 		if (map.getLayer("dists-fill")) {
 			map.setLayoutProperty(
 				"dists-fill",
@@ -300,6 +334,39 @@ export function createDashboardMap(
 		}
 	};
 
+	const updateRadiusOverlay = (fitCamera = false) => {
+		if (!radiusCenter || !distsData) {
+			nearbyDists = [];
+			if (map && mapReady) {
+				const rSrc = map.getSource("radius-src") as GeoJSONSource | undefined;
+				rSrc?.setData({ type: "FeatureCollection", features: [] });
+			}
+			return;
+		}
+		const [lng, lat] = radiusCenter;
+		const { geojson, bbox } = circlePolygonGeoJson(lng, lat, radiusKm);
+		if (map && mapReady) {
+			const rSrc = map.getSource("radius-src") as GeoJSONSource | undefined;
+			rSrc?.setData(geojson as unknown as MapGeoData);
+			if (fitCamera) {
+				map.fitBounds(bbox, { padding: 42, maxZoom: 13.4, duration: 580 });
+			}
+		}
+		nearbyDists = distsData.features
+			.map((f) => ({
+				prop: f.properties,
+				distKm: minDistToGeometryKm(
+					lng,
+					lat,
+					f.geometry,
+					f.properties.bbox,
+					radiusKm,
+				),
+			}))
+			.filter((x) => x.distKm <= radiusKm)
+			.sort((a, b) => b.prop.inc100k - a.prop.inc100k || a.distKm - b.distKm);
+	};
+
 	const refreshChrome = () =>
 		renderMapChrome({
 			data,
@@ -311,8 +378,31 @@ export function createDashboardMap(
 			pinLabel,
 			zeroCaseLocation,
 			distsData,
+			nearbyDists,
+			radiusKm,
+			hasRadius: radiusCenter !== null,
+			onRadiusChange: (km) => {
+				radiusKm = km;
+				updateRadiusOverlay(true);
+				if (radiusCenter && pinLabel) {
+					saveLastLocation({
+						type: "pin",
+						lng: radiusCenter[0],
+						lat: radiusCenter[1],
+						label: pinLabel,
+						radiusKm,
+					});
+				} else if (selectedDist) {
+					saveLastLocation({
+						type: "district",
+						slug: distSlug(selectedDist),
+						radiusKm,
+					});
+				}
+				refreshChrome();
+			},
 			onSelect,
-			onFocusDistrict: focusDistrict,
+			onFocusDistrict: (p) => focusDistrict(p),
 		});
 
 	const setUserPin = (lng: number | null, lat: number | null) => {
@@ -337,6 +427,7 @@ export function createDashboardMap(
 	const focusDistrict = (
 		p: DistProps,
 		customPinLabel: string | null = null,
+		customPinCoords: [number, number] | null = null,
 	) => {
 		selectedDist = p;
 		zeroCaseLocation = null;
@@ -344,21 +435,31 @@ export function createDashboardMap(
 		focusScope = p.dept;
 		level = "districts";
 		syncLevelButtons();
-		if (!customPinLabel) setUserPin(null, null);
-		if (map && p.bbox) {
-			map.fitBounds(
-				[
-					[p.bbox[0], p.bbox[1]],
-					[p.bbox[2], p.bbox[3]],
-				],
-				{ padding: 54, maxZoom: 13.2, duration: 550 },
-			);
+		if (customPinCoords) {
+			radiusCenter = customPinCoords;
+			setUserPin(customPinCoords[0], customPinCoords[1]);
+			saveLastLocation({
+				type: "pin",
+				lng: customPinCoords[0],
+				lat: customPinCoords[1],
+				label: customPinLabel ?? p.name,
+				radiusKm,
+			});
+		} else {
+			radiusCenter = p.center;
+			setUserPin(p.center[0], p.center[1]);
+			saveLastLocation({
+				type: "district",
+				slug: distSlug(p),
+				radiusKm,
+			});
 		}
+		updateRadiusOverlay(true);
 		if (distResults) distResults.innerHTML = "";
 		if (distSearch && !customPinLabel) {
 			distSearch.value = `${p.name} (${p.prov})`;
 		}
-		updateUrlParams({ distrito: slugify(p.name) });
+		updateUrlParams({ distrito: distSlug(p) });
 		onSelect(p.dept);
 		updateLayerStyles();
 		refreshChrome();
@@ -369,6 +470,7 @@ export function createDashboardMap(
 		const ds = await ensureDistrictsLoaded();
 		level = "districts";
 		syncLevelButtons();
+		radiusCenter = [lng, lat];
 		setUserPin(lng, lat);
 		const distHit = ds.features.find((f) => {
 			const b = f.properties.bbox;
@@ -381,10 +483,9 @@ export function createDashboardMap(
 			);
 		});
 		if (distHit) {
-			focusDistrict(distHit.properties, label);
-			map?.flyTo({ center: [lng, lat], zoom: 12.6, duration: 600 });
+			focusDistrict(distHit.properties, label, [lng, lat]);
 			if (geoStatus) {
-				geoStatus.textContent = `${label} -> ${distHit.properties.name} (${distHit.properties.deptLabel})`;
+				geoStatus.textContent = `${label} -> ${distHit.properties.name} (${distHit.properties.deptLabel}) · radio ${radiusKm} km`;
 			}
 			return;
 		}
@@ -406,13 +507,16 @@ export function createDashboardMap(
 				deptKey: depHit.properties.key,
 			};
 			focusScope = depHit.properties.key;
+			saveLastLocation({ type: "pin", lng, lat, label, radiusKm });
+			updateRadiusOverlay(true);
 			onSelect(depHit.properties.key);
-			map?.flyTo({ center: [lng, lat], zoom: 11.5, duration: 600 });
 			if (geoStatus) {
-				geoStatus.textContent = `${label} -> ${depHit.properties.label} (distrito sin casos al corte)`;
+				geoStatus.textContent = `${label} -> ${depHit.properties.label} (distrito sin reporte · radio ${radiusKm} km)`;
 			}
 		} else if (geoStatus) {
 			zeroCaseLocation = null;
+			radiusCenter = null;
+			updateRadiusOverlay(false);
 			geoStatus.textContent =
 				"La ubicación está fuera de los límites del Perú.";
 		}
@@ -441,6 +545,10 @@ export function createDashboardMap(
 			data: { type: "FeatureCollection", features: [] },
 		});
 		map.addSource("user-pin-src", {
+			type: "geojson",
+			data: { type: "FeatureCollection", features: [] },
+		});
+		map.addSource("radius-src", {
 			type: "geojson",
 			data: { type: "FeatureCollection", features: [] },
 		});
@@ -514,6 +622,23 @@ export function createDashboardMap(
 			paint: { "raster-opacity": 0.9 },
 		});
 		map.addLayer({
+			id: "radius-fill",
+			type: "fill",
+			source: "radius-src",
+			paint: { "fill-color": r.ink, "fill-opacity": 0.06 },
+		});
+		map.addLayer({
+			id: "radius-line",
+			type: "line",
+			source: "radius-src",
+			paint: {
+				"line-color": r.ink,
+				"line-width": 1.6,
+				"line-dasharray": [4, 3],
+				"line-opacity": 0.9,
+			},
+		});
+		map.addLayer({
 			id: "user-pin",
 			type: "circle",
 			source: "user-pin-src",
@@ -526,7 +651,16 @@ export function createDashboardMap(
 		});
 
 		mapReady = true;
-		if (selectedDist?.bbox) {
+		if (radiusCenter) {
+			setUserPin(radiusCenter[0], radiusCenter[1]);
+			updateRadiusOverlay(false);
+			const { bbox } = circlePolygonGeoJson(
+				radiusCenter[0],
+				radiusCenter[1],
+				radiusKm,
+			);
+			map.fitBounds(bbox, { padding: 42, maxZoom: 13.4, duration: 0 });
+		} else if (selectedDist?.bbox) {
 			map.fitBounds(
 				[
 					[selectedDist.bbox[0], selectedDist.bbox[1]],
@@ -778,7 +912,9 @@ export function createDashboardMap(
 			selectedDist = null;
 			zeroCaseLocation = null;
 			pinLabel = null;
+			radiusCenter = null;
 			setUserPin(null, null);
+			updateRadiusOverlay(false);
 			if (preset === "peru") {
 				focusScope = "peru";
 				level = "depts";
@@ -819,11 +955,27 @@ export function createDashboardMap(
 		selectDistrictBySlug: async (slug) => {
 			await ensureDeptsLoaded();
 			const ds = await ensureDistrictsLoaded();
-			const target = slugify(slug);
-			const hit = ds.features.find(
-				(f) => slugify(f.properties.name) === target,
-			);
-			if (hit) focusDistrict(hit.properties);
+			const hit = findDistrictBySlug(ds, slug);
+			if (hit) focusDistrict(hit);
+		},
+		restoreSavedLocation: async () => {
+			const saved = loadSavedLocation();
+			if (!saved) return false;
+			if (saved.radiusKm && [3, 5, 10].includes(saved.radiusKm)) {
+				radiusKm = saved.radiusKm;
+			}
+			if (saved.type === "pin") {
+				await locatePoint(saved.lng, saved.lat, saved.label);
+				return true;
+			}
+			await ensureDeptsLoaded();
+			const ds = await ensureDistrictsLoaded();
+			const hit = findDistrictBySlug(ds, saved.slug);
+			if (hit) {
+				focusDistrict(hit);
+				return true;
+			}
+			return false;
 		},
 		locateUser,
 		zoomIn: () => map?.zoomIn({ duration: 220 }),
@@ -832,7 +984,10 @@ export function createDashboardMap(
 			selectedDist = null;
 			zeroCaseLocation = null;
 			pinLabel = null;
+			radiusCenter = null;
 			setUserPin(null, null);
+			updateRadiusOverlay(false);
+			saveLastLocation(null);
 			focusScope = "peru";
 			level = "depts";
 			syncLevelButtons();

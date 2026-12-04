@@ -408,7 +408,112 @@ body:has(.db-shell) .edge-patterns {
 	margin-left: 0;
 	white-space: nowrap;
 	color: var(--dg-ink);
-	border-color: var(--dg-hair-2);
+	border-color: var(--dg-signal);
+	background: color-mix(in oklab, var(--dg-signal) 12%, var(--dg-paper));
+}
+.db-geo-btn:hover {
+	background: color-mix(in oklab, var(--dg-signal) 22%, var(--dg-paper));
+}
+.db-sem-legend i.s1 {
+	background: #246145;
+}
+.db-sem-legend i.s2 {
+	background: #8f832d;
+}
+.db-sem-legend i.s3 {
+	background: #c98b2c;
+}
+.db-sem-legend i.s4 {
+	background: #da6843;
+}
+.db-sem-legend i.s5 {
+	background: #e64a33;
+}
+[data-theme="light"] .db-sem-legend i.s1 {
+	background: #62a986;
+}
+[data-theme="light"] .db-sem-legend i.s2 {
+	background: #c8b948;
+}
+[data-theme="light"] .db-sem-legend i.s3 {
+	background: #df9d34;
+}
+[data-theme="light"] .db-sem-legend i.s4 {
+	background: #d86b42;
+}
+[data-theme="light"] .db-sem-legend i.s5 {
+	background: #bc3822;
+}
+.db-nearby-card {
+	padding: 0.7rem 0.9rem;
+	border-bottom: 1px solid var(--dg-hair);
+	background: var(--dg-paper);
+}
+.db-nearby-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.45rem;
+	margin-bottom: 0.5rem;
+}
+.db-nearby-head strong {
+	display: block;
+	font-size: 0.88rem;
+	font-weight: 600;
+	color: var(--dg-ink);
+}
+.db-nearby-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.42rem;
+}
+.db-sem-dot {
+	display: inline-block;
+	width: 0.5rem;
+	height: 0.5rem;
+	flex: 0 0 auto;
+}
+.db-sem-dot.is-c1 {
+	background: #246145;
+}
+.db-sem-dot.is-c2 {
+	background: #8f832d;
+}
+.db-sem-dot.is-c3 {
+	background: #c98b2c;
+}
+.db-sem-dot.is-c4 {
+	background: #da6843;
+}
+.db-sem-dot.is-c5 {
+	background: #e64a33;
+}
+[data-theme="light"] .db-sem-dot.is-c1 {
+	background: #62a986;
+}
+[data-theme="light"] .db-sem-dot.is-c2 {
+	background: #c8b948;
+}
+[data-theme="light"] .db-sem-dot.is-c3 {
+	background: #df9d34;
+}
+[data-theme="light"] .db-sem-dot.is-c4 {
+	background: #d86b42;
+}
+[data-theme="light"] .db-sem-dot.is-c5 {
+	background: #bc3822;
+}
+.db-nearby-empty {
+	font-size: 0.78rem;
+	color: var(--dg-mute);
+	padding: 0.35rem 0;
+}
+.db-nearby-note {
+	margin: 0.5rem 0 0;
+	font-size: 0.72rem;
+	line-height: 1.45;
+	color: var(--dg-mute);
 }
 .db-geo-status {
 	margin-top: 0.3rem;

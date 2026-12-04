@@ -211,5 +211,7 @@ export function mountDengueDashboard(data: DengueSnapshot) {
 		} else if (data.regions[initZona]) {
 			selectKey(initZona);
 		}
+	} else {
+		void mapCtrl.restoreSavedLocation();
 	}
 }
