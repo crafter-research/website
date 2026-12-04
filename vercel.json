@@ -1,5 +1,58 @@
 {
 	"framework": "astro",
 	"buildCommand": "bun run build",
-	"outputDirectory": "dist"
+	"outputDirectory": "dist",
+	"redirects": [
+		{
+			"source": "/",
+			"has": [
+				{
+					"type": "host",
+					"value": "dengue.crafter.ing"
+				}
+			],
+			"destination": "https://crafter.ing/dengue",
+			"permanent": false
+		},
+		{
+			"source": "/:path+",
+			"has": [
+				{
+					"type": "host",
+					"value": "dengue.crafter.ing"
+				}
+			],
+			"destination": "https://crafter.ing/dengue/:path+",
+			"permanent": false
+		}
+	],
+	"headers": [
+		{
+			"source": "/dengue/data/(.*)",
+			"headers": [
+				{
+					"key": "Cache-Control",
+					"value": "public, max-age=31536000, immutable"
+				}
+			]
+		},
+		{
+			"source": "/dengue/maplibre-gl-worker.mjs",
+			"headers": [
+				{
+					"key": "Cache-Control",
+					"value": "public, max-age=31536000, immutable"
+				}
+			]
+		},
+		{
+			"source": "/dengue(.*)",
+			"headers": [
+				{
+					"key": "Cache-Control",
+					"value": "public, s-maxage=3600, stale-while-revalidate=86400"
+				}
+			]
+		}
+	]
 }
