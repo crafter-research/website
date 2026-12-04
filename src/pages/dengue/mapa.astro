@@ -1,0 +1,159 @@
+---
+import "../../styles/dengue.css";
+import "../../styles/dengue-dashboard.css";
+import "../../styles/dengue-map-only.css";
+import { readFileSync } from "node:fs";
+import Layout from "../../layouts/Layout.astro";
+import type { DengueSnapshot } from "../../lib/dengue/types";
+
+const dataPath = new URL(
+	"../../../public/dengue/data/snapshot-2026-12-03.json",
+	import.meta.url,
+);
+const snapshot = JSON.parse(readFileSync(dataPath, "utf8")) as DengueSnapshot;
+const inlineJson = JSON.stringify(snapshot).replace(/\u003c/g, "\\u003c");
+
+const title = "Mapa de Dengue Perú 2026 · Vista Satelital · Crafter Research";
+const description =
+	"Mapa interactivo a pantalla completa con semáforo de 573 distritos INEI, vista satelital, 666 burbujas sectoriales H3 y búsqueda por dirección en un radio de 5 km.";
+---
+
+<Layout
+	title={title}
+	description={description}
+	lang="es"
+	ogImage="/og/dengue-dashboard.png"
+	keywords={[
+		"mapa dengue peru 2026",
+		"mapa satelital dengue",
+		"dengue distritos peru",
+		"CDC peru",
+		"Crafter Research",
+	]}
+>
+	<main class="dm-fullscreen" id="db-map-plate" data-map-level="depts">
+		<div class="dm-canvas-wrap">
+			<div
+				id="db-map-canvas"
+				class="db-map-canvas"
+				role="region"
+				aria-label="Mapa interactivo de dengue por distrito y burbujas H3 en Perú"
+			></div>
+			<div id="db-tip-map" class="dg-tooltip"></div>
+		</div>
+
+		<div class="dm-hud-top-left">
+			<div class="dm-search-box">
+				<div class="db-search-row">
+					<input
+						id="db-dist-search"
+						class="db-search"
+						type="search"
+						placeholder="Dirección, avenida o distrito..."
+						aria-label="Buscar dirección o distrito en el mapa"
+					>
+					<button
+						type="button"
+						id="db-geo-btn"
+						class="dg-chip db-geo-btn"
+						title="Usa tu GPS local en el navegador para ver un radio de 5 km"
+					>
+						Mi zona (5 km)
+					</button>
+				</div>
+				<div id="db-geo-status" class="db-geo-status" aria-live="polite"></div>
+				<div id="db-dist-results" class="db-dist-results"></div>
+			</div>
+			<div class="dm-presets" aria-label="Accesos rápidos de zona">
+				<button type="button" class="dg-chip active" data-db-zoom="peru">
+					Perú
+				</button>
+				<button type="button" class="dg-chip" data-db-zoom="foco_trujillo">
+					Foco #1: Trujillo
+				</button>
+				<button type="button" class="dg-chip" data-db-zoom="lima_metro">
+					Lima
+				</button>
+				<button type="button" class="dg-chip" data-db-zoom="piura">
+					Piura
+				</button>
+				<button type="button" class="dg-chip" data-db-zoom="lambayeque">
+					Lambayeque
+				</button>
+			</div>
+		</div>
+
+		<div class="dm-hud-top-right">
+			<div class="dm-pill-group" role="group" aria-label="Tipo de mapa base">
+				<button type="button" class="active" data-db-base="map">Mapa</button>
+				<button type="button" data-db-base="satellite">Satélite</button>
+			</div>
+			<div class="dm-pill-group">
+				<button
+					type="button"
+					id="db-h3-toggle"
+					class="active"
+					title="Activa o desactiva las 666 burbujas sectoriales H3 al acercar el zoom"
+				>
+					Burbujas H3
+				</button>
+			</div>
+			<div class="dm-pill-group" aria-label="Controles de zoom">
+				<button type="button" id="db-zoom-in" aria-label="Acercar">+</button>
+				<button type="button" id="db-zoom-out" aria-label="Alejar">-</button>
+				<button type="button" id="db-zoom-reset" aria-label="Restablecer">
+					Reset
+				</button>
+				<span id="db-zoom-readout" class="dm-zoom-num">z4.4</span>
+			</div>
+			<div class="dm-pill-group">
+				<a href="/dengue/dashboard">Dashboard</a>
+				<a href="/dengue">Ensayo</a>
+			</div>
+		</div>
+
+		<div class="dm-hud-bottom-left">
+			<div id="db-map-legend" class="dg-legend-wrap"></div>
+			<details class="dm-info-pop">
+				<summary>
+					<span>CDC Perú · 03 dic 2026 · 140.594 casos</span>
+					<span>Info +</span>
+				</summary>
+				<p>
+					Distritos INEI: acumulado 2026 (celdas 1-4 como &lt;5). Burbujas H3
+					(~0,74 km²): bandas de casos georreferenciados en 30 días (29 oct - 28
+					nov, excluye hospitales y celdas &lt;5; cobertura: 37,6% La Libertad,
+					10,9% Lima, 0% Callao). Sin burbuja no equivale a ausencia de dengue.
+				</p>
+			</details>
+		</div>
+
+		<aside class="dm-drawer" aria-label="Detalle de zona seleccionada">
+			<div class="dm-drawer-close">
+				<span>Zona seleccionada</span>
+				<button type="button" id="dm-close-drawer" aria-label="Cerrar panel">
+					×
+				</button>
+			</div>
+			<div id="db-dist-card"></div>
+			<div id="db-nearby-card"></div>
+		</aside>
+	</main>
+
+	<script
+		id="dengue-maponly-data"
+		is:inline
+		type="application/json"
+		set:html={inlineJson}
+	/>
+	<script>
+	import { mountDengueMapOnly } from "../../lib/dengue/map-only";
+	import type { DengueSnapshot } from "../../lib/dengue/types";
+
+	const payloadEl = document.getElementById("dengue-maponly-data");
+	if (payloadEl?.textContent) {
+		const parsed = JSON.parse(payloadEl.textContent) as DengueSnapshot;
+		mountDengueMapOnly(parsed);
+	}
+	</script>
+</Layout>

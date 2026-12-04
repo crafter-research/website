@@ -56,6 +56,7 @@ export interface MapController {
 		activeKey: string,
 	) => void;
 	setLevel: (level: MapLevel) => Promise<void>;
+	setBasemap: (mode: "map" | "satellite") => void;
 	toggleH3: () => Promise<boolean>;
 	zoomPreset: (preset: string) => Promise<void>;
 	selectDistrictBySlug: (slug: string) => Promise<void>;
@@ -138,6 +139,7 @@ export function createDashboardMap(
 	let distsAttached = false;
 	let h3Attached = false;
 	let h3Enabled = true;
+	let basemapMode: "map" | "satellite" = "map";
 	let mapReady = false;
 	let currentLight = isLightTheme();
 
@@ -272,6 +274,21 @@ export function createDashboardMap(
 							],
 							tileSize: 256,
 						},
+						"esri-sat-base": {
+							type: "raster",
+							tiles: [
+								"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+							],
+							tileSize: 256,
+							attribution: "© Esri · Maxar · Earthstar · CDC Perú",
+						},
+						"esri-sat-ref": {
+							type: "raster",
+							tiles: [
+								"https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+							],
+							tileSize: 256,
+						},
 					},
 					layers: [
 						{
@@ -285,6 +302,12 @@ export function createDashboardMap(
 							type: "raster",
 							source: "esri-light-base",
 							layout: { visibility: currentLight ? "visible" : "none" },
+						},
+						{
+							id: "base-sat",
+							type: "raster",
+							source: "esri-sat-base",
+							layout: { visibility: "none" },
 						},
 					],
 				},
@@ -303,28 +326,43 @@ export function createDashboardMap(
 		const r = getRamp(light);
 		const isDist = level === "districts";
 
+		const isSat = basemapMode === "satellite";
 		map.setLayoutProperty(
 			"base-dark",
 			"visibility",
-			light ? "none" : "visible",
+			!isSat && !light ? "visible" : "none",
 		);
 		map.setLayoutProperty(
 			"base-light",
 			"visibility",
-			light ? "visible" : "none",
+			!isSat && light ? "visible" : "none",
 		);
+		if (map.getLayer("base-sat")) {
+			map.setLayoutProperty(
+				"base-sat",
+				"visibility",
+				isSat ? "visible" : "none",
+			);
+		}
 		if (map.getLayer("ref-dark")) {
 			map.setLayoutProperty(
 				"ref-dark",
 				"visibility",
-				light ? "none" : "visible",
+				!isSat && !light ? "visible" : "none",
 			);
 		}
 		if (map.getLayer("ref-light")) {
 			map.setLayoutProperty(
 				"ref-light",
 				"visibility",
-				light ? "visible" : "none",
+				!isSat && light ? "visible" : "none",
+			);
+		}
+		if (map.getLayer("ref-sat")) {
+			map.setLayoutProperty(
+				"ref-sat",
+				"visibility",
+				isSat ? "visible" : "none",
 			);
 		}
 
@@ -397,9 +435,13 @@ export function createDashboardMap(
 			map.setPaintProperty(
 				"dists-fill",
 				"fill-opacity",
-				h3Enabled
-					? ["interpolate", ["linear"], ["zoom"], 8.6, 0.54, 10.6, 0.24]
-					: 0.56,
+				isSat
+					? h3Enabled
+						? ["interpolate", ["linear"], ["zoom"], 8.6, 0.36, 10.6, 0.16]
+						: 0.38
+					: h3Enabled
+						? ["interpolate", ["linear"], ["zoom"], 8.6, 0.54, 10.6, 0.24]
+						: 0.56,
 			);
 		}
 		if (map.getLayer("focus-mask")) {
@@ -864,6 +906,13 @@ export function createDashboardMap(
 			paint: { "raster-opacity": 0.84 },
 		});
 		map.addLayer({
+			id: "ref-sat",
+			type: "raster",
+			source: "esri-sat-ref",
+			layout: { visibility: "none" },
+			paint: { "raster-opacity": 0.92 },
+		});
+		map.addLayer({
 			id: "radius-line",
 			type: "line",
 			source: "radius-src",
@@ -1222,6 +1271,10 @@ export function createDashboardMap(
 			syncLevelButtons();
 			updateLayerStyles();
 			refreshChrome();
+		},
+		setBasemap: (mode) => {
+			basemapMode = mode;
+			updateLayerStyles();
 		},
 		toggleH3: async () => {
 			h3Enabled = !h3Enabled;

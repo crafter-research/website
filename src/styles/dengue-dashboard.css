@@ -614,6 +614,25 @@ body:has(.db-shell) .edge-patterns {
 	margin-left: auto;
 	color: var(--dg-mute);
 }
+.db-family-fold {
+	margin-top: 0.5rem;
+	border-top: 1px dashed var(--dg-hair);
+	padding-top: 0.45rem;
+}
+.db-family-fold summary {
+	font-family: var(--font-mono);
+	font-size: 0.68rem;
+	letter-spacing: 0.04em;
+	color: var(--dg-anom);
+	cursor: pointer;
+	list-style: none;
+}
+.db-family-fold summary::-webkit-details-marker {
+	display: none;
+}
+.db-family-fold .db-family-note {
+	margin-top: 0.4rem;
+}
 .db-geo-status {
 	margin-top: 0.3rem;
 	font: 500 0.66rem / 1.4 var(--font-mono);

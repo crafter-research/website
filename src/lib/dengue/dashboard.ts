@@ -103,6 +103,18 @@ export function mountDengueDashboard(data: DengueSnapshot) {
 			h3Btn.classList.toggle("active", on);
 		});
 	});
+	document
+		.querySelectorAll<HTMLButtonElement>("[data-db-base]")
+		.forEach((btn) => {
+			btn.addEventListener("click", () => {
+				const mode = btn.dataset.dbBase as "map" | "satellite" | undefined;
+				if (!mode) return;
+				document.querySelectorAll("[data-db-base]").forEach((b) => {
+					b.classList.toggle("active", b === btn);
+				});
+				mapCtrl.setBasemap(mode);
+			});
+		});
 
 	document
 		.querySelectorAll<HTMLButtonElement>("[data-db-metric]")
