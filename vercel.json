@@ -11,6 +11,17 @@
 					"value": "dengue.crafter.ing"
 				}
 			],
+			"destination": "https://crafter.ing/dengue/dashboard",
+			"permanent": false
+		},
+		{
+			"source": "/ensayo",
+			"has": [
+				{
+					"type": "host",
+					"value": "dengue.crafter.ing"
+				}
+			],
 			"destination": "https://crafter.ing/dengue",
 			"permanent": false
 		},

@@ -10,12 +10,80 @@
 	--dg-signal: var(--atl-signal);
 	--dg-anom: var(--atl-disc);
 	--dg-prov: var(--atl-shift);
-	--dg-ramp-1: color-mix(in oklab, var(--atl-signal) 10%, var(--atl-panel));
-	--dg-ramp-2: color-mix(in oklab, var(--atl-signal) 28%, var(--atl-panel));
-	--dg-ramp-3: color-mix(in oklab, var(--atl-signal) 48%, var(--atl-panel));
-	--dg-ramp-4: color-mix(in oklab, var(--atl-signal) 70%, var(--atl-panel));
-	--dg-ramp-5: color-mix(in oklab, var(--atl-signal) 92%, var(--atl-panel));
+	--dg-ramp-1: #246145;
+	--dg-ramp-2: #8f832d;
+	--dg-ramp-3: #c98b2c;
+	--dg-ramp-4: #da6843;
+	--dg-ramp-5: #e64a33;
 	--dg-label: 600 0.6rem / 1.3 var(--font-mono);
+}
+[data-theme="light"] {
+	--dg-ramp-1: #62a986;
+	--dg-ramp-2: #c8b948;
+	--dg-ramp-3: #df9d34;
+	--dg-ramp-4: #d86b42;
+	--dg-ramp-5: #bc3822;
+}
+@media (prefers-color-scheme: light) {
+	:root:not([data-theme="dark"]) {
+		--dg-ramp-1: #62a986;
+		--dg-ramp-2: #c8b948;
+		--dg-ramp-3: #df9d34;
+		--dg-ramp-4: #d86b42;
+		--dg-ramp-5: #bc3822;
+	}
+}
+.dg-zone-cta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem 1rem;
+	margin: 1.4rem 0 1.6rem;
+	padding: 0.9rem 1.05rem;
+	border: 1px solid var(--dg-hair-2);
+	background: var(--dg-paper);
+}
+.dg-zone-cta-copy {
+	min-width: 0;
+}
+.dg-zone-cta-kicker {
+	display: block;
+	font: var(--dg-label);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--dg-anom);
+}
+.dg-zone-cta-title {
+	display: block;
+	margin-top: 0.2rem;
+	font-size: 0.95rem;
+	font-weight: 600;
+	color: var(--dg-ink);
+}
+.dg-zone-cta-sub {
+	display: block;
+	margin-top: 0.15rem;
+	font-size: 0.8rem;
+	color: var(--dg-mute);
+}
+.dg-zone-cta-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.55rem 0.9rem;
+	border: 1px solid var(--dg-signal);
+	background: color-mix(in oklab, var(--dg-signal) 14%, var(--dg-paper));
+	color: var(--dg-ink);
+	font-family: var(--font-mono);
+	font-size: 0.74rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.dg-zone-cta-btn:hover {
+	background: color-mix(in oklab, var(--dg-signal) 24%, var(--dg-paper));
 }
 
 .dg-article {
