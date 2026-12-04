@@ -398,9 +398,12 @@ export function renderMapChrome(opts: {
 						<div><span>Casos 2026</span><b>${selectedDist.casesLabel}</b></div>
 						<div><span>Acel. dpto (4s)</span><b class="${(parent?.accel4w ?? 0) >= 1.5 ? "is-anom" : ""}">${accTxt}</b></div>
 					</div>
-					<p class="db-family-note">
-						<strong>Orientación para familias y niños:</strong> ningún distrito es "riesgo cero" por el retraso de reporte (1-3 semanas). En 2026 fallecieron 43 niños (0-11 años). Usa repelente pediátrico (DEET/Icaridina según edad), manga larga entre 6-9 am y 4-7 pm, y mosquiteros. Ante fiebre con dolor abdominal intenso, vómitos persistentes, sangrado o somnolencia, acudir de inmediato a emergencia (NTS 211 MINSA).
-					</p>
+					<details class="db-family-fold">
+						<summary>Guía pediátrica y signos de alarma (NTS 211) +</summary>
+						<p class="db-family-note">
+							Ningún distrito es "riesgo cero" por el retraso de reporte (1-3 semanas). En 2026 fallecieron 43 niños (0-11 años). Usa repelente pediátrico (DEET/Icaridina según edad), manga larga entre 6-9 am y 4-7 pm, y mosquiteros. Ante fiebre con dolor abdominal intenso, vómitos persistentes, sangrado o somnolencia, acudir de inmediato a emergencia (NTS 211 MINSA).
+						</p>
+					</details>
 				</div>
 			`;
 			const copyDistBtn = document.getElementById("db-copy-dist-link");
