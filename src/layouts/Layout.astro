@@ -5,6 +5,7 @@ import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import type { Lang } from "../i18n/ui";
 import { useTranslations } from "../i18n/utils";
+import { siteJsonLd } from "../lib/seo";
 
 interface Props {
 	title: string;
@@ -52,7 +53,7 @@ const alternates = altLangs.map((code) => ({
 		siteURL,
 	).href,
 }));
-const jsonLdBlocks = jsonLd.map((entry) =>
+const jsonLdBlocks = [siteJsonLd, ...jsonLd].map((entry) =>
 	JSON.stringify(entry).replace(/\u003c/g, "\\u003c"),
 );
 ---
