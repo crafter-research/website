@@ -1,0 +1,57 @@
+---
+import "../../styles/dengue.css";
+import { readFileSync } from "node:fs";
+import DengueEquationsAndCharts from "../../components/dengue/DengueEquationsAndCharts.astro";
+import DengueIntroMap from "../../components/dengue/DengueIntroMap.astro";
+import DengueTablesLedger from "../../components/dengue/DengueTablesLedger.astro";
+import Layout from "../../layouts/Layout.astro";
+import type { DengueSnapshot } from "../../lib/dengue/charts";
+
+const dataPath = new URL(
+	"../../../public/dengue/data/snapshot-2026-12-03.json",
+	import.meta.url,
+);
+const snapshot = JSON.parse(readFileSync(dataPath, "utf8")) as DengueSnapshot;
+const inlineJson = JSON.stringify(snapshot).replace(/\u003c/g, "\\u003c");
+
+const title =
+	"El brote de dengue de 2026 llegó antes del verano · Crafter Research";
+const description =
+	"Entre octubre y noviembre de 2026 el Perú notificó 64.636 casos de dengue, frente a 10.836 en 2023 y 4.451 en 2024. Explicamos el mar caliente, el predominio de DENV-3, el retraso de reporte y el registro público de predicciones X2.";
+---
+
+<Layout
+	title={title}
+	description={description}
+	lang="es"
+	ogImage="/og/dengue.png"
+	keywords={["dengue peru 2026", "el nino costero", "ICEN", "nowcasting", "CDC peru", "Crafter Research", "X2"]}
+>
+	<article class="dg-article">
+		<DengueIntroMap salaSha={snapshot.meta.sala_sha256} />
+		<DengueEquationsAndCharts icenSha={snapshot.meta.icen_sha256} />
+		<DengueTablesLedger
+			salaSha={snapshot.meta.sala_sha256}
+			icenSha={snapshot.meta.icen_sha256}
+		/>
+	</article>
+
+	<script
+		id="dengue-snapshot-data"
+		is:inline
+		type="application/json"
+		set:html={inlineJson}
+	/>
+	<script>
+	import {
+		type DengueSnapshot,
+		mountDengueCharts,
+	} from "../../lib/dengue/charts";
+
+	const payloadEl = document.getElementById("dengue-snapshot-data");
+	if (payloadEl?.textContent) {
+		const parsed = JSON.parse(payloadEl.textContent) as DengueSnapshot;
+		mountDengueCharts(parsed);
+	}
+	</script>
+</Layout>

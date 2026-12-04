@@ -1,0 +1,572 @@
+---
+import "../../styles/dengue.css";
+import "../../styles/dengue-dashboard.css";
+import { readFileSync } from "node:fs";
+import Layout from "../../layouts/Layout.astro";
+import type { DengueSnapshot } from "../../lib/dengue/types";
+
+const dataPath = new URL(
+	"../../../public/dengue/data/snapshot-2026-12-03.json",
+	import.meta.url,
+);
+const snapshot = JSON.parse(readFileSync(dataPath, "utf8")) as DengueSnapshot;
+const inlineJson = JSON.stringify(snapshot).replace(/\u003c/g, "\\u003c");
+const acceleratingCount = snapshot.mapDepts.filter(
+	(m) => (m.accel4w ?? 0) >= 1.5,
+).length;
+
+const title = "Dengue Perú 2026 · Dashboard X2 · Crafter Research";
+const description =
+	"Instrumento interactivo de vigilancia de dengue en el Perú (25 departamentos + 4 DIRIS de Lima): mapa coroplético de 4 capas, aceleración de 4 semanas, rezago NetLab, demografía y serie ICEN.";
+---
+
+<Layout
+	title={title}
+	description={description}
+	lang="es"
+	ogImage="/og/dengue-dashboard.png"
+	keywords={["dashboard dengue peru 2026", "mapa dengue peru", "CDC peru", "ICEN", "Crafter Research"]}
+>
+	<main class="db-shell">
+		<header class="db-header">
+			<div class="db-header-top">
+				<div class="atl-kicker">
+					<span class="atl-kicker-mark">INSTRUMENTO X2</span>
+					<span>CORTE CDC: {snapshot.meta.cut}</span>
+					<span>SHA-256: {snapshot.meta.sala_sha256.slice(0, 12)}</span>
+					<span>ESTADO: VIVO (&lt; 48H)</span>
+				</div>
+				<nav class="db-nav-tabs" aria-label="Vistas de dengue">
+					<a class="db-nav-tab" href="/dengue">Ensayo</a>
+					<a
+						class="db-nav-tab active"
+						href="/dengue/dashboard"
+						aria-current="page"
+						>Dashboard</a
+					>
+					<a
+						class="db-nav-tab"
+						href="/dengue/data/snapshot-2026-12-03.json"
+						target="_blank"
+						rel="noreferrer"
+						>JSON</a
+					>
+				</nav>
+			</div>
+
+			<h1 class="db-title">Observatorio de Dengue en el Perú 2026</h1>
+			<p class="db-lede">
+				25 departamentos canónicos + 4 DIRIS de Lima reconciliados al caso
+				contra la Sala Diaria del CDC y la serie ICEN del IGP. Las proyecciones
+				a 7 días son exploratorias (pre-PREREG) y no sustituyen el ledger
+				prospectivo commit-reveal B1.
+			</p>
+
+			<div class="db-readout">
+				<div class="db-readout-cell">
+					<span>Casos 2026</span>
+					<b>140.594</b>
+					<small>96.032 conf. · 44.562 prob.</small>
+				</div>
+				<div class="db-readout-cell">
+					<span>SE 46 (madura)</span>
+					<b>14.210</b>
+					<small>60,9% probables · SE 47: 11.691</small>
+				</div>
+				<div class="db-readout-cell">
+					<span>Fallecidos</span>
+					<b>204</b>
+					<small>164 rel. + 40 inv. · CFR 0,15%</small>
+				</div>
+				<div class="db-readout-cell">
+					<span>ICEN sep 2026</span>
+					<b class="is-anomaly">+4,50<span class="prov">*</span></b>
+					<small>Récord desde 1950 (prel.)</small>
+				</div>
+				<div class="db-readout-cell">
+					<span>Serotipo DENV-3</span>
+					<b>91,1%</b>
+					<small>INS genotipo III (2024: 7,9%)</small>
+				</div>
+				<div class="db-readout-cell">
+					<span>Aceleración &gt;= 1,5x</span>
+					<b>{acceleratingCount} / 25</b>
+					<small>SE 44-46 vs SE 41-43 (Perú: 1,83x)</small>
+				</div>
+			</div>
+		</header>
+
+		<section class="db-map-hero" aria-label="Mapa territorial principal">
+			<div class="db-plate atl-crop" id="db-map-plate" data-map-level="depts">
+				<div class="db-plate-head">
+					<div>
+						<span class="db-plate-tag"
+							>Lámina 01 · Mapa territorial interactivo</span
+						>
+						<h2 class="db-plate-title">
+							25 departamentos y 573 distritos (INEI)
+						</h2>
+						<p class="db-plate-sub">
+							Busca tu dirección o activa tu ubicación (solo local en tu
+							navegador) para revisar tu distrito.
+						</p>
+					</div>
+					<div class="dg-controls" style="margin:0">
+						<button type="button" class="dg-chip active" data-db-level="depts">
+							Departamentos
+						</button>
+						<button type="button" class="dg-chip" data-db-level="districts">
+							Distritos (573)
+						</button>
+					</div>
+				</div>
+				<div class="db-map-toolbar">
+					<div class="db-dist-search-wrap">
+						<div class="db-search-row">
+							<input
+								id="db-dist-search"
+								class="db-search"
+								type="search"
+								placeholder="Dirección, avenida o distrito (ej. Av. La Marina, Comas, SJL)..."
+								aria-label="Buscar dirección o distrito en el mapa"
+							>
+							<button
+								type="button"
+								id="db-geo-btn"
+								class="dg-chip db-geo-btn"
+								title="Usa el GPS solo en tu navegador para ubicar tu distrito"
+							>
+								Mi ubicación
+							</button>
+						</div>
+						<div
+							id="db-geo-status"
+							class="db-geo-status"
+							aria-live="polite"
+						></div>
+						<div id="db-dist-results" class="db-dist-results"></div>
+					</div>
+					<div class="db-plate-bar db-scroll-bar">
+						<div class="dg-controls" style="margin:0">
+							<button type="button" class="dg-chip active" data-db-zoom="peru">
+								Perú
+							</button>
+							<button type="button" class="dg-chip" data-db-zoom="lima_metro">
+								Zoom Lima Metro
+							</button>
+							<button type="button" class="dg-chip" data-db-zoom="piura">
+								Piura
+							</button>
+							<button type="button" class="dg-chip" data-db-zoom="la_libertad">
+								La Libertad
+							</button>
+							<button type="button" class="dg-chip" data-db-zoom="lambayeque">
+								Lambayeque
+							</button>
+							<button type="button" class="dg-chip" data-db-zoom="loreto">
+								Loreto
+							</button>
+						</div>
+					</div>
+				</div>
+				<div class="db-plate-bar db-scroll-bar db-dept-only db-dept-bar-split">
+					<div class="dg-controls" style="margin:0">
+						<button
+							type="button"
+							class="dg-chip active"
+							data-db-metric="inc100k"
+						>
+							Inc / 100k
+						</button>
+						<button type="button" class="dg-chip" data-db-metric="accel4w">
+							Acel. 4s
+						</button>
+						<button type="button" class="dg-chip" data-db-metric="jump26vs24">
+							Nov 26/24
+						</button>
+						<button type="button" class="dg-chip" data-db-metric="proj7d">
+							Proy. 7d
+						</button>
+					</div>
+					<div class="dg-controls" style="margin:0">
+						<button type="button" class="dg-chip active" data-db-macro="all">
+							Todo Perú
+						</button>
+						<button type="button" class="dg-chip" data-db-macro="Costa Norte">
+							Costa Norte
+						</button>
+						<button type="button" class="dg-chip" data-db-macro="Lima y Callao">
+							Lima y Callao
+						</button>
+						<button type="button" class="dg-chip" data-db-macro="Selva">
+							Selva
+						</button>
+						<button type="button" class="dg-chip" data-db-macro="Sierra / Sur">
+							Sierra / Sur
+						</button>
+					</div>
+				</div>
+				<div class="db-map-hero-grid">
+					<div class="db-map-hero-left">
+						<div class="db-map-stage">
+							<div class="db-zoom-hud" aria-label="Controles de zoom del mapa">
+								<button type="button" id="db-zoom-in" aria-label="Acercar mapa">
+									+
+								</button>
+								<button type="button" id="db-zoom-out" aria-label="Alejar mapa">
+									-
+								</button>
+								<button
+									type="button"
+									id="db-zoom-reset"
+									aria-label="Restablecer vista"
+								>
+									Reset
+								</button>
+								<span id="db-zoom-readout">z4.4</span>
+							</div>
+							<div
+								id="db-map-canvas"
+								class="db-map-canvas"
+								role="region"
+								aria-label="Mapa interactivo MapLibre de dengue por departamento y distrito en Perú"
+							></div>
+							<div id="db-tip-map" class="dg-tooltip"></div>
+						</div>
+						<div id="db-map-legend" class="dg-legend-wrap"></div>
+					</div>
+					<aside
+						class="db-map-hero-rail"
+						aria-label="Detalle distrital y DIRIS"
+					>
+						<div id="db-dist-card"></div>
+						<div id="db-dist-hotspots"></div>
+						<div id="db-map-inset"></div>
+					</aside>
+				</div>
+				<div class="db-plate-foot">
+					<strong>Sobre el mapa de calor oficial del CDC:</strong>
+					el portal
+					<a
+						href="https://app7.dge.gob.pe/maps2/shiny_dengue_heatmap_web/"
+						target="_blank"
+						rel="noreferrer"
+						>shiny_dengue_heatmap_web</a
+					>
+					colapsó con <code>503 Too Many Users</code>, corta el 21 nov (2
+					semanas de atraso) y asigna casos sin dirección al hospital
+					notificante (IPRESS). Aquí mostramos los 573 distritos INEI al día (03
+					dic, celdas 1-4 como
+					<code>&lt;5</code>, sin domicilios) y solicitaremos por Ley 27806
+					ovitrampas 2026 y grilla H3 para habilitar calor sub-distrital sin
+					riesgo de privacidad.
+				</div>
+			</div>
+		</section>
+
+		<section class="db-row-2" aria-label="Curva regional y rezago NetLab">
+			<div class="db-plate atl-crop">
+				<div id="db-focus-head"></div>
+				<div class="dg-chart-wrap">
+					<svg
+						id="db-svg-curve"
+						class="dg-svg"
+						viewBox="0 0 720 260"
+						role="img"
+						aria-label="Curva epidémica semanal 2023 a 2026 con proyección exploratoria a 7 días"
+					></svg>
+					<div id="db-tip-curve" class="dg-tooltip"></div>
+				</div>
+				<div class="db-plate-foot">
+					Línea sólida: 2026 hasta SE 46 (última semana madura). Cola punteada
+					en anomalía: SE 47-48 truncadas por lag. Banda tramada: extrapolación
+					log-lineal exploratoria (SE 43-46) con banda +/-22%; no corresponde al
+					nowcast preregistrado B1.
+				</div>
+			</div>
+
+			<div class="db-plate atl-crop">
+				<div class="db-plate-head">
+					<div>
+						<span class="db-plate-tag">Lámina 02 · Rezago NetLab</span>
+						<h2 class="db-plate-title">
+							Confirmados vs probables en
+							<span id="c4-region-name">Perú (Nacional)</span>
+						</h2>
+						<p class="db-plate-sub">
+							Ajusta la completitud supuesta de SE 47 para estimar la cola
+							faltante (pedagógico).
+						</p>
+					</div>
+				</div>
+				<div class="dg-slider-row">
+					<input
+						id="db-lag-slider"
+						type="range"
+						min="45"
+						max="100"
+						step="5"
+						value="70"
+						aria-label="Completitud supuesta de SE 47"
+					>
+					<div id="db-lag-readout" class="dg-slider-readout">70% completo</div>
+				</div>
+				<div class="dg-chart-wrap">
+					<svg
+						id="svg-tail"
+						class="dg-svg"
+						viewBox="0 0 740 290"
+						role="img"
+						aria-label="Casos confirmados y probables de SE 39 a SE 48"
+					></svg>
+				</div>
+			</div>
+		</section>
+
+		<section class="db-row-2" aria-label="Demografía nacional y clima costero">
+			<div class="db-plate atl-crop">
+				<div class="db-plate-head">
+					<div>
+						<span class="db-plate-tag">Lámina 03 · Demografía nacional</span>
+						<h2 class="db-plate-title">
+							Casos vs fallecidos por etapa de vida
+						</h2>
+						<p class="db-plate-sub">
+							Adultos mayores (8,5% de casos) concentran el 32,8% de fallecidos
+							(CFR 0,56%).
+						</p>
+					</div>
+				</div>
+				<div class="dg-chart-wrap">
+					<svg
+						id="db-svg-demo"
+						class="dg-svg"
+						viewBox="0 0 540 225"
+						role="img"
+						aria-label="Distribución porcentual de casos y fallecidos por etapa de vida"
+					></svg>
+				</div>
+				<div class="db-sex-strip">
+					<div>
+						<strong>Femenino:</strong>
+						75.694 casos (53,8%) · 118 fall. (57,8%)
+					</div>
+					<div>
+						<strong>Masculino:</strong>
+						64.900 casos (46,2%) · 86 fall. (42,2%)
+					</div>
+				</div>
+			</div>
+
+			<div class="db-plate atl-crop">
+				<div class="db-plate-head">
+					<div>
+						<span class="db-plate-tag">Lámina 04 · Forzamiento oceánico</span>
+						<h2 class="db-plate-title">Serie oficial ICEN (IGP/ENFEN)</h2>
+						<p class="db-plate-sub">
+							Anomalía térmica en Niño 1+2. Septiembre 2026 (+4,50*) tramado
+							como preliminar.
+						</p>
+					</div>
+					<div class="dg-controls" style="margin:0">
+						<button type="button" class="dg-chip" data-icen-yr="1950">
+							1950
+						</button>
+						<button type="button" class="dg-chip active" data-icen-yr="1980">
+							1980
+						</button>
+						<button type="button" class="dg-chip" data-icen-yr="2015">
+							2015
+						</button>
+					</div>
+				</div>
+				<div class="dg-chart-wrap">
+					<svg
+						id="svg-icen"
+						class="dg-svg"
+						viewBox="0 0 740 260"
+						role="img"
+						aria-label="Serie histórica ICEN 1950 a 2026"
+					></svg>
+					<div id="tip-icen" class="dg-tooltip"></div>
+				</div>
+				<div class="db-source-strip">
+					<div class="db-source-item">
+						<a
+							href="https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html"
+							target="_blank"
+							rel="noreferrer"
+							>CDC Sala Diaria</a
+						>
+						· <span class="st-ok">200 OK (hoy)</span>
+					</div>
+					<div class="db-source-item">
+						<a
+							href="https://app7.dge.gob.pe/maps2/shiny_dengue_heatmap_web/"
+							target="_blank"
+							rel="noreferrer"
+							>CDC Heatmap</a
+						>
+						· <span class="st-err">503 Too Many Users</span>
+					</div>
+					<div class="db-source-item">
+						<a
+							href="https://www.datosabiertos.gob.pe/dataset/vigilancia-epidemiol%C3%B3gica-de-dengue"
+							target="_blank"
+							rel="noreferrer"
+							>PNDA CSV</a
+						>
+						· <span class="st-warn">corta en 2025</span>
+					</div>
+					<div class="db-source-item">
+						<a
+							href="http://met.igp.gob.pe/datos/ICEN.txt"
+							target="_blank"
+							rel="noreferrer"
+							>IGP ICEN.txt</a
+						>
+						· <span class="st-ok">200 OK (921 m)</span>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section
+			class="db-table-section db-plate atl-crop"
+			aria-label="Tabla completa de jurisdicciones"
+		>
+			<div class="db-plate-head">
+				<div>
+					<span class="db-plate-tag">Lámina 05 · Ledger territorial</span>
+					<h2 class="db-plate-title">
+						25 departamentos canónicos + 4 DIRIS de Lima
+					</h2>
+					<p class="db-plate-sub" id="db-table-count">
+						29 jurisdicciones · Haz clic en cualquier fila para enfocarla
+						arriba.
+					</p>
+				</div>
+				<input
+					id="db-search"
+					class="db-search"
+					type="search"
+					placeholder="Filtrar departamento o macrorregión..."
+					aria-label="Filtrar jurisdicciones"
+				>
+			</div>
+			<div class="dg-table-wrap" style="margin:0; padding:0 0.9rem 0.6rem">
+				<table class="dg-table db-ledger-table">
+					<thead>
+						<tr>
+							<th>Jurisdicción</th>
+							<th class="num">
+								<button
+									type="button"
+									class="db-sort-btn is-sorted"
+									data-sort-col="total"
+								>
+									Casos 2026
+								</button>
+							</th>
+							<th class="num">
+								<button
+									type="button"
+									class="db-sort-btn"
+									data-sort-col="inc100k"
+								>
+									Inc / 100k
+								</button>
+							</th>
+							<th class="num">
+								<button type="button" class="db-sort-btn" data-sort-col="se46">
+									SE 46
+								</button>
+							</th>
+							<th class="num">
+								<button
+									type="button"
+									class="db-sort-btn"
+									data-sort-col="accel4w"
+								>
+									Acel. 4 sem
+								</button>
+							</th>
+							<th class="num">
+								<button
+									type="button"
+									class="db-sort-btn"
+									data-sort-col="jump26vs24"
+								>
+									Salto 26/24
+								</button>
+							</th>
+							<th class="num">
+								<button
+									type="button"
+									class="db-sort-btn"
+									data-sort-col="pctProbTail"
+								>
+									% Prob.
+								</button>
+							</th>
+							<th class="num">
+								<button
+									type="button"
+									class="db-sort-btn"
+									data-sort-col="deaths"
+								>
+									Fall.
+								</button>
+							</th>
+							<th class="num">
+								<button type="button" class="db-sort-btn" data-sort-col="cfr">
+									CFR %
+								</button>
+							</th>
+							<th class="num">
+								<button
+									type="button"
+									class="db-sort-btn"
+									data-sort-col="projSe47"
+								>
+									Proy. SE 47
+								</button>
+							</th>
+							<th class="num">SE 35-46</th>
+						</tr>
+					</thead>
+					<tbody id="db-table-body"></tbody>
+				</table>
+			</div>
+		</section>
+
+		<div class="db-expl-banner">
+			<strong>Límites epistémicos y privacidad (Ley 29733):</strong>
+			solo se publican agregados departamentales y de las 4 DIRIS; no se ingiere
+			ni republica <code>shiny_dengue_heatmap_web</code> ni diffs distritales de
+			fallecidos o graves. Las proyecciones SE 47-48 son exploratorias
+			(regresión log-lineal sobre SE 43-46) mientras se sella
+			<code>PREREG.md</code>
+			para el ledger prospectivo commit-reveal
+			<code>X2</code>. Ver metodología y fórmulas completas en
+			<a href="/dengue">/dengue</a>.
+		</div>
+	</main>
+
+	<script
+		id="dengue-dashboard-data"
+		is:inline
+		type="application/json"
+		set:html={inlineJson}
+	/>
+	<script>
+	import { mountDengueDashboard } from "../../lib/dengue/dashboard";
+	import type { DengueSnapshot } from "../../lib/dengue/types";
+
+	const payloadEl = document.getElementById("dengue-dashboard-data");
+	if (payloadEl?.textContent) {
+		const parsed = JSON.parse(payloadEl.textContent) as DengueSnapshot;
+		mountDengueDashboard(parsed);
+	}
+	</script>
+</Layout>
