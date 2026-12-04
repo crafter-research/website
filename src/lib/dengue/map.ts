@@ -114,7 +114,10 @@ export function drawPeruMap(
 			hoverOutline?.setAttribute("d", "");
 			tip.style.opacity = "0";
 		});
-		pathEl.addEventListener("click", activate);
+		pathEl.addEventListener("click", (e) => {
+			showTip(dept, e);
+			activate();
+		});
 		pathEl.addEventListener("keydown", (e) => {
 			if (e.key === "Enter" || e.key === " ") {
 				e.preventDefault();

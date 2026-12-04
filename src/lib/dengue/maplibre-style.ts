@@ -219,6 +219,21 @@ export function distFillExpr(light: boolean): ExpressionSpecification {
 	];
 }
 
+export interface H3Props {
+	h3: string;
+	dept: string;
+	count: number;
+	tier: string;
+	pctGeo: number;
+	window: string;
+	center: [number, number];
+}
+
+export function h3FillExpr(light: boolean): ExpressionSpecification {
+	const r = getRamp(light);
+	return ["step", ["get", "count"], r.c2, 10, r.c3, 20, r.c4, 50, r.c5];
+}
+
 export interface NearbyDistrict {
 	prop: DistProps;
 	distKm: number;
@@ -245,6 +260,7 @@ export function renderMapChrome(opts: {
 	nearbyDists: NearbyDistrict[];
 	radiusKm: number;
 	hasRadius: boolean;
+	h3Enabled: boolean;
 	onRadiusChange: (km: number) => void;
 	onSelect: (key: string) => void;
 	onFocusDistrict: (p: DistProps) => void;
@@ -262,6 +278,7 @@ export function renderMapChrome(opts: {
 		nearbyDists,
 		radiusKm,
 		hasRadius,
+		h3Enabled,
 		onRadiusChange,
 		onSelect,
 		onFocusDistrict,
@@ -404,8 +421,11 @@ export function renderMapChrome(opts: {
 
 	if (legendEl) {
 		if (level === "districts") {
+			const h3Hint = h3Enabled
+				? " · Al acercar (z>=9.5) aparecen 666 hexágonos H3 (~460 m, >=5 casos últimos 30 d)"
+				: "";
 			legendEl.innerHTML = `
-				<div class="dg-legend-unit">Semáforo de actividad distrital · casos / 100 mil hab. (573 distritos INEI)</div>
+				<div class="dg-legend-unit">Semáforo distrital / 100 mil hab. (573 INEI)${h3Hint}</div>
 				<div class="dg-legend db-sem-legend">
 					<i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i>
 					<span class="dg-legend-nd"><i class="rnd"></i>s/d</span>

@@ -93,6 +93,12 @@ export function mountDengueDashboard(data: DengueSnapshot) {
 	document
 		.getElementById("db-geo-btn")
 		?.addEventListener("click", () => void mapCtrl.locateUser());
+	const h3Btn = document.getElementById("db-h3-toggle");
+	h3Btn?.addEventListener("click", () => {
+		void mapCtrl.toggleH3().then((on) => {
+			h3Btn.classList.toggle("active", on);
+		});
+	});
 
 	document
 		.querySelectorAll<HTMLButtonElement>("[data-db-metric]")

@@ -21,6 +21,8 @@ import {
 	fillExprForMetric,
 	type GeoCollection,
 	getRamp,
+	type H3Props,
+	h3FillExpr,
 	isLightTheme,
 	LIMA_METRO_BOUNDS,
 	type NearbyDistrict,
@@ -42,6 +44,7 @@ setWorkerUrl("/dengue/maplibre-gl-worker.mjs");
 
 const DEPTS_URL = "/dengue/data/peru-depts-2026-12-03.geojson";
 const DISTS_URL = "/dengue/data/peru-districts-2026-12-03.geojson";
+const H3_URL = "/dengue/data/h3-zones-2026-12-03.geojson";
 
 export interface MapController {
 	render: (
@@ -50,6 +53,7 @@ export interface MapController {
 		activeKey: string,
 	) => void;
 	setLevel: (level: MapLevel) => Promise<void>;
+	toggleH3: () => Promise<boolean>;
 	zoomPreset: (preset: string) => Promise<void>;
 	selectDistrictBySlug: (slug: string) => Promise<void>;
 	restoreSavedLocation: () => Promise<boolean>;
@@ -127,7 +131,10 @@ export function createDashboardMap(
 	let nearbyDists: NearbyDistrict[] = [];
 	let deptsData: GeoCollection<DeptProps> | null = null;
 	let distsData: GeoCollection<DistProps> | null = null;
+	let h3Data: GeoCollection<H3Props> | null = null;
 	let distsAttached = false;
+	let h3Attached = false;
+	let h3Enabled = true;
 	let mapReady = false;
 	let currentLight = isLightTheme();
 
@@ -157,6 +164,18 @@ export function createDashboardMap(
 			distsAttached = true;
 		}
 		return distsData;
+	};
+
+	const ensureH3Loaded = async () => {
+		if (!h3Data) {
+			h3Data = await fetchCachedJson<GeoCollection<H3Props>>(H3_URL);
+		}
+		if (map && mapReady && !h3Attached && h3Data) {
+			const src = map.getSource("h3-src") as GeoJSONSource | undefined;
+			src?.setData(h3Data as unknown as MapGeoData);
+			h3Attached = true;
+		}
+		return h3Data;
 	};
 
 	const map = container
@@ -307,6 +326,31 @@ export function createDashboardMap(
 				isDist ? "visible" : "none",
 			);
 			map.setPaintProperty("dists-fill", "fill-color", distFillExpr(light));
+			map.setPaintProperty(
+				"dists-fill",
+				"fill-opacity",
+				h3Enabled
+					? ["interpolate", ["linear"], ["zoom"], 8.5, 0.5, 11, 0.26]
+					: 0.5,
+			);
+		}
+		if (map.getLayer("h3-fill")) {
+			const showH3 = isDist && h3Enabled;
+			map.setLayoutProperty(
+				"h3-fill",
+				"visibility",
+				showH3 ? "visible" : "none",
+			);
+			map.setPaintProperty("h3-fill", "fill-color", h3FillExpr(light));
+		}
+		if (map.getLayer("h3-line")) {
+			const showH3 = isDist && h3Enabled;
+			map.setLayoutProperty(
+				"h3-line",
+				"visibility",
+				showH3 ? "visible" : "none",
+			);
+			map.setPaintProperty("h3-line", "line-color", r.base);
 		}
 		if (map.getLayer("dists-line")) {
 			map.setLayoutProperty(
@@ -381,6 +425,7 @@ export function createDashboardMap(
 			nearbyDists,
 			radiusKm,
 			hasRadius: radiusCenter !== null,
+			h3Enabled,
 			onRadiusChange: (km) => {
 				radiusKm = km;
 				updateRadiusOverlay(true);
@@ -455,6 +500,9 @@ export function createDashboardMap(
 			});
 		}
 		updateRadiusOverlay(true);
+		if (h3Enabled && !h3Attached) {
+			void ensureH3Loaded().then(() => updateLayerStyles());
+		}
 		if (distResults) distResults.innerHTML = "";
 		if (distSearch && !customPinLabel) {
 			distSearch.value = `${p.name} (${p.prov})`;
@@ -540,6 +588,14 @@ export function createDashboardMap(
 			}) as unknown as MapGeoData,
 		});
 		if (distsData) distsAttached = true;
+		map.addSource("h3-src", {
+			type: "geojson",
+			data: (h3Data ?? {
+				type: "FeatureCollection",
+				features: [],
+			}) as unknown as MapGeoData,
+		});
+		if (h3Data) h3Attached = true;
 		map.addSource("hover-src", {
 			type: "geojson",
 			data: { type: "FeatureCollection", features: [] },
@@ -579,6 +635,45 @@ export function createDashboardMap(
 			source: "dists",
 			layout: { visibility: "none" },
 			paint: { "line-color": r.base, "line-width": 0.85, "line-opacity": 0.85 },
+		});
+		map.addLayer({
+			id: "h3-fill",
+			type: "fill",
+			source: "h3-src",
+			layout: { visibility: "none" },
+			paint: {
+				"fill-color": h3FillExpr(currentLight),
+				"fill-opacity": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					8.6,
+					0,
+					10.2,
+					0.72,
+					12.5,
+					0.82,
+				],
+			},
+		});
+		map.addLayer({
+			id: "h3-line",
+			type: "line",
+			source: "h3-src",
+			layout: { visibility: "none" },
+			paint: {
+				"line-color": r.base,
+				"line-width": 1.1,
+				"line-opacity": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					8.8,
+					0,
+					10.4,
+					0.75,
+				],
+			},
 		});
 		map.addLayer({
 			id: "depts-line",
@@ -685,18 +780,25 @@ export function createDashboardMap(
 			map.fitBounds(PERU_BOUNDS, { padding: 14, duration: 0 });
 		}
 		if (zoomReadout) zoomReadout.textContent = `z${map.getZoom().toFixed(1)}`;
+		if (h3Enabled && (level === "districts" || map.getZoom() >= 9.0)) {
+			void ensureH3Loaded().then(() => updateLayerStyles());
+		}
 		updateLayerStyles();
 		refreshChrome();
 
 		map.on("zoom", () => {
-			if (zoomReadout) zoomReadout.textContent = `z${map.getZoom().toFixed(1)}`;
-			if (map.getZoom() >= 6.4 && level === "depts") {
+			const z = map.getZoom();
+			if (zoomReadout) zoomReadout.textContent = `z${z.toFixed(1)}`;
+			if (z >= 6.4 && level === "depts") {
 				level = "districts";
 				syncLevelButtons();
 				void ensureDistrictsLoaded().then(() => {
 					updateLayerStyles();
 					refreshChrome();
 				});
+			}
+			if (z >= 8.8 && h3Enabled && !h3Attached) {
+				void ensureH3Loaded().then(() => updateLayerStyles());
 			}
 		});
 
@@ -744,10 +846,59 @@ export function createDashboardMap(
 			const p = f.properties as unknown as DeptProps;
 			selectedDist = null;
 			focusScope = p.key;
+			if (tip) {
+				const acc = p.accel4w >= 0 ? `${fmt2(p.accel4w)}x` : "-";
+				tip.innerHTML =
+					`<strong>${p.label} · ${p.macro}</strong>` +
+					`<div><span class="sw sig"></span>Casos: ${fmt(p.total)} · Inc.: ${fmt1(p.inc100k)}/100k</div>` +
+					`<div><span class="sw anom"></span>Acel. 4s: ${acc} · Fall.: ${p.deaths} (${fmt2(p.cfr)}%)</div>`;
+				tip.style.opacity = "1";
+				placeTip(e.point);
+			}
 			onSelect(p.key);
 		});
 
+		const showH3Tip = (p: H3Props, pt: { x: number; y: number }) => {
+			if (!tip) return;
+			tip.innerHTML =
+				`<strong>Sector H3 (~460 m) · ${p.dept}</strong>` +
+				`<div><span class="sw anom"></span>${p.count} casos georref. (29 oct - 28 nov) · ${p.tier}</div>` +
+				`<div><span class="sw prov"></span>Cobertura georref. ${p.dept}: ${fmt1(p.pctGeo)}%</div>` +
+				`<div><span class="sw ctx"></span>Sin hospitales (IPRESS) · Celdas &lt;5 ocultas</div>`;
+			tip.style.opacity = "1";
+			placeTip(pt);
+		};
+		map.on("mousemove", "h3-fill", (e) => {
+			if (map.getZoom() < 9.0) return;
+			const f = e.features?.[0];
+			if (!f) return;
+			map.getCanvas().style.cursor = "pointer";
+			const p = f.properties as unknown as H3Props;
+			const srcFeat = h3Data?.features.find((x) => x.properties.h3 === p.h3);
+			setHover(srcFeat ?? null);
+			showH3Tip(p, e.point);
+		});
+		map.on("mouseleave", "h3-fill", () => {
+			map.getCanvas().style.cursor = "";
+			setHover(null);
+			if (tip) tip.style.opacity = "0";
+		});
+		map.on("click", "h3-fill", (e) => {
+			if (map.getZoom() < 9.0) return;
+			const f = e.features?.[0];
+			if (!f) return;
+			const p = f.properties as unknown as H3Props;
+			showH3Tip(p, e.point);
+		});
+
 		map.on("mousemove", "dists-fill", (e) => {
+			if (
+				h3Enabled &&
+				map.getZoom() >= 9.0 &&
+				map.queryRenderedFeatures(e.point, { layers: ["h3-fill"] }).length > 0
+			) {
+				return;
+			}
 			const f = e.features?.[0];
 			if (!f || !tip) return;
 			map.getCanvas().style.cursor = "pointer";
@@ -771,7 +922,18 @@ export function createDashboardMap(
 			if (!f) return;
 			const id = (f.properties as unknown as DistProps).id;
 			const full = distsData?.features.find((x) => x.properties.id === id);
-			if (full) focusDistrict(full.properties);
+			if (full) {
+				const p = full.properties;
+				if (tip) {
+					tip.innerHTML =
+						`<strong>${p.name} · ${p.prov || p.deptLabel}</strong>` +
+						`<div><span class="sw sig"></span>Inc.: ${fmt1(p.inc100k)}/100k · Actividad ${p.tier}</div>` +
+						`<div><span class="sw ctx"></span>Casos 2026: ${p.casesLabel} · Radio ${radiusKm} km activo</div>`;
+					tip.style.opacity = "1";
+					placeTip(e.point);
+				}
+				focusDistrict(p);
+			}
 		});
 	});
 
@@ -901,11 +1063,28 @@ export function createDashboardMap(
 		},
 		setLevel: async (next) => {
 			await ensureDeptsLoaded();
-			if (next === "districts") await ensureDistrictsLoaded();
+			if (next === "districts") {
+				await ensureDistrictsLoaded();
+				if (h3Enabled) void ensureH3Loaded().then(() => updateLayerStyles());
+			}
 			level = next;
 			syncLevelButtons();
 			updateLayerStyles();
 			refreshChrome();
+		},
+		toggleH3: async () => {
+			h3Enabled = !h3Enabled;
+			if (h3Enabled) {
+				await ensureDistrictsLoaded();
+				await ensureH3Loaded();
+				if (level === "depts") {
+					level = "districts";
+					syncLevelButtons();
+				}
+			}
+			updateLayerStyles();
+			refreshChrome();
+			return h3Enabled;
 		},
 		zoomPreset: async (preset) => {
 			await ensureDeptsLoaded();
@@ -926,6 +1105,9 @@ export function createDashboardMap(
 				return;
 			}
 			await ensureDistrictsLoaded();
+			if (h3Enabled && !h3Attached) {
+				void ensureH3Loaded().then(() => updateLayerStyles());
+			}
 			level = "districts";
 			syncLevelButtons();
 			if (preset === "lima_metro") {

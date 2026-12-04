@@ -118,6 +118,14 @@ const description =
 						<button type="button" class="dg-chip" data-db-level="districts">
 							Distritos (573)
 						</button>
+						<button
+							type="button"
+							id="db-h3-toggle"
+							class="dg-chip active"
+							title="Muestra hexágonos H3 (~460 m) al hacer zoom (>=5 casos en 30 d, sin domicilios ni hospitales)"
+						>
+							Hexágonos H3 (666)
+						</button>
 					</div>
 				</div>
 				<div class="db-map-toolbar">
@@ -246,21 +254,17 @@ const description =
 					</aside>
 				</div>
 				<div class="db-plate-foot">
-					<strong>Sobre el mapa de calor oficial del CDC:</strong>
-					el portal
-					<a
-						href="https://app7.dge.gob.pe/maps2/shiny_dengue_heatmap_web/"
-						target="_blank"
-						rel="noreferrer"
-						>shiny_dengue_heatmap_web</a
-					>
-					colapsó con <code>503 Too Many Users</code>, corta el 21 nov (2
-					semanas de atraso) y asigna casos sin dirección al hospital
-					notificante (IPRESS). Aquí mostramos los 573 distritos INEI al día (03
-					dic, celdas 1-4 como
-					<code>&lt;5</code>, sin domicilios) y solicitaremos por Ley 27806
-					ovitrampas 2026 y grilla H3 para habilitar calor sub-distrital sin
-					riesgo de privacidad.
+					<strong>Capas y privacidad (Ley 29733):</strong>
+					los 573 distritos INEI usan el corte diario del CDC (03 dic, celdas
+					1-4 como <code>&lt;5</code>). Al acercar el zoom (<code
+						>z&gt;=9.5</code
+					>) se activan
+					<strong>666 hexágonos Uber H3 (~460 m)</strong>
+					agregados en memoria desde casos georreferenciados de los últimos 30
+					días (29 oct - 28 nov SE 47, excluyendo puntos hospitalarios
+					Referencial³ y ocultando toda celda <code>&lt;5</code>). Sin
+					domicilios crudos; cada hexágono indica el % georreferenciado de su
+					departamento (25% en Lima, 56% en La Libertad, 31% en Lambayeque).
 				</div>
 			</div>
 		</section>
@@ -324,222 +328,238 @@ const description =
 			</div>
 		</section>
 
-		<section class="db-row-2" aria-label="Demografía nacional y clima costero">
-			<div class="db-plate atl-crop">
-				<div class="db-plate-head">
-					<div>
-						<span class="db-plate-tag">Lámina 03 · Demografía nacional</span>
-						<h2 class="db-plate-title">
-							Casos vs fallecidos por etapa de vida
-						</h2>
-						<p class="db-plate-sub">
-							Adultos mayores (8,5% de casos) concentran el 32,8% de fallecidos
-							(CFR 0,56%).
-						</p>
-					</div>
-				</div>
-				<div class="dg-chart-wrap">
-					<svg
-						id="db-svg-demo"
-						class="dg-svg"
-						viewBox="0 0 540 225"
-						role="img"
-						aria-label="Distribución porcentual de casos y fallecidos por etapa de vida"
-					></svg>
-				</div>
-				<div class="db-sex-strip">
-					<div>
-						<strong>Femenino:</strong>
-						75.694 casos (53,8%) · 118 fall. (57,8%)
-					</div>
-					<div>
-						<strong>Masculino:</strong>
-						64.900 casos (46,2%) · 86 fall. (42,2%)
-					</div>
-				</div>
-			</div>
-
-			<div class="db-plate atl-crop">
-				<div class="db-plate-head">
-					<div>
-						<span class="db-plate-tag">Lámina 04 · Forzamiento oceánico</span>
-						<h2 class="db-plate-title">Serie oficial ICEN (IGP/ENFEN)</h2>
-						<p class="db-plate-sub">
-							Anomalía térmica en Niño 1+2. Septiembre 2026 (+4,50*) tramado
-							como preliminar.
-						</p>
-					</div>
-					<div class="dg-controls" style="margin:0">
-						<button type="button" class="dg-chip" data-icen-yr="1950">
-							1950
-						</button>
-						<button type="button" class="dg-chip active" data-icen-yr="1980">
-							1980
-						</button>
-						<button type="button" class="dg-chip" data-icen-yr="2015">
-							2015
-						</button>
-					</div>
-				</div>
-				<div class="dg-chart-wrap">
-					<svg
-						id="svg-icen"
-						class="dg-svg"
-						viewBox="0 0 740 260"
-						role="img"
-						aria-label="Serie histórica ICEN 1950 a 2026"
-					></svg>
-					<div id="tip-icen" class="dg-tooltip"></div>
-				</div>
-				<div class="db-source-strip">
-					<div class="db-source-item">
-						<a
-							href="https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html"
-							target="_blank"
-							rel="noreferrer"
-							>CDC Sala Diaria</a
-						>
-						· <span class="st-ok">200 OK (hoy)</span>
-					</div>
-					<div class="db-source-item">
-						<a
-							href="https://app7.dge.gob.pe/maps2/shiny_dengue_heatmap_web/"
-							target="_blank"
-							rel="noreferrer"
-							>CDC Heatmap</a
-						>
-						· <span class="st-err">503 Too Many Users</span>
-					</div>
-					<div class="db-source-item">
-						<a
-							href="https://www.datosabiertos.gob.pe/dataset/vigilancia-epidemiol%C3%B3gica-de-dengue"
-							target="_blank"
-							rel="noreferrer"
-							>PNDA CSV</a
-						>
-						· <span class="st-warn">corta en 2025</span>
-					</div>
-					<div class="db-source-item">
-						<a
-							href="http://met.igp.gob.pe/datos/ICEN.txt"
-							target="_blank"
-							rel="noreferrer"
-							>IGP ICEN.txt</a
-						>
-						· <span class="st-ok">200 OK (921 m)</span>
-					</div>
-				</div>
-			</div>
-		</section>
-
-		<section
-			class="db-table-section db-plate atl-crop"
-			aria-label="Tabla completa de jurisdicciones"
-		>
-			<div class="db-plate-head">
-				<div>
-					<span class="db-plate-tag">Lámina 05 · Ledger territorial</span>
-					<h2 class="db-plate-title">
-						25 departamentos canónicos + 4 DIRIS de Lima
-					</h2>
-					<p class="db-plate-sub" id="db-table-count">
-						29 jurisdicciones · Haz clic en cualquier fila para enfocarla
-						arriba.
-					</p>
-				</div>
-				<input
-					id="db-search"
-					class="db-search"
-					type="search"
-					placeholder="Filtrar departamento o macrorregión..."
-					aria-label="Filtrar jurisdicciones"
+		<details class="db-more-macro">
+			<summary class="db-more-summary">
+				<span
+					>Ver más datos macro · Demografía, ICEN 1950-2026 y tabla de 29
+					jurisdicciones</span
 				>
-			</div>
-			<div class="dg-table-wrap" style="margin:0; padding:0 0.9rem 0.6rem">
-				<table class="dg-table db-ledger-table">
-					<thead>
-						<tr>
-							<th>Jurisdicción</th>
-							<th class="num">
-								<button
-									type="button"
-									class="db-sort-btn is-sorted"
-									data-sort-col="total"
-								>
-									Casos 2026
-								</button>
-							</th>
-							<th class="num">
-								<button
-									type="button"
-									class="db-sort-btn"
-									data-sort-col="inc100k"
-								>
-									Inc / 100k
-								</button>
-							</th>
-							<th class="num">
-								<button type="button" class="db-sort-btn" data-sort-col="se46">
-									SE 46
-								</button>
-							</th>
-							<th class="num">
-								<button
-									type="button"
-									class="db-sort-btn"
-									data-sort-col="accel4w"
-								>
-									Acel. 4 sem
-								</button>
-							</th>
-							<th class="num">
-								<button
-									type="button"
-									class="db-sort-btn"
-									data-sort-col="jump26vs24"
-								>
-									Salto 26/24
-								</button>
-							</th>
-							<th class="num">
-								<button
-									type="button"
-									class="db-sort-btn"
-									data-sort-col="pctProbTail"
-								>
-									% Prob.
-								</button>
-							</th>
-							<th class="num">
-								<button
-									type="button"
-									class="db-sort-btn"
-									data-sort-col="deaths"
-								>
-									Fall.
-								</button>
-							</th>
-							<th class="num">
-								<button type="button" class="db-sort-btn" data-sort-col="cfr">
-									CFR %
-								</button>
-							</th>
-							<th class="num">
-								<button
-									type="button"
-									class="db-sort-btn"
-									data-sort-col="projSe47"
-								>
-									Proy. SE 47
-								</button>
-							</th>
-							<th class="num">SE 35-46</th>
-						</tr>
-					</thead>
-					<tbody id="db-table-body"></tbody>
-				</table>
-			</div>
-		</section>
+				<span class="mono">Expandir +</span>
+			</summary>
+			<section
+				class="db-row-2"
+				aria-label="Demografía nacional y clima costero"
+			>
+				<div class="db-plate atl-crop">
+					<div class="db-plate-head">
+						<div>
+							<span class="db-plate-tag">Lámina 03 · Demografía nacional</span>
+							<h2 class="db-plate-title">
+								Casos vs fallecidos por etapa de vida
+							</h2>
+							<p class="db-plate-sub">
+								Adultos mayores (8,5% de casos) concentran el 32,8% de
+								fallecidos (CFR 0,56%).
+							</p>
+						</div>
+					</div>
+					<div class="dg-chart-wrap">
+						<svg
+							id="db-svg-demo"
+							class="dg-svg"
+							viewBox="0 0 540 225"
+							role="img"
+							aria-label="Distribución porcentual de casos y fallecidos por etapa de vida"
+						></svg>
+					</div>
+					<div class="db-sex-strip">
+						<div>
+							<strong>Femenino:</strong>
+							75.694 casos (53,8%) · 118 fall. (57,8%)
+						</div>
+						<div>
+							<strong>Masculino:</strong>
+							64.900 casos (46,2%) · 86 fall. (42,2%)
+						</div>
+					</div>
+				</div>
+
+				<div class="db-plate atl-crop">
+					<div class="db-plate-head">
+						<div>
+							<span class="db-plate-tag">Lámina 04 · Forzamiento oceánico</span>
+							<h2 class="db-plate-title">Serie oficial ICEN (IGP/ENFEN)</h2>
+							<p class="db-plate-sub">
+								Anomalía térmica en Niño 1+2. Septiembre 2026 (+4,50*) tramado
+								como preliminar.
+							</p>
+						</div>
+						<div class="dg-controls" style="margin:0">
+							<button type="button" class="dg-chip" data-icen-yr="1950">
+								1950
+							</button>
+							<button type="button" class="dg-chip active" data-icen-yr="1980">
+								1980
+							</button>
+							<button type="button" class="dg-chip" data-icen-yr="2015">
+								2015
+							</button>
+						</div>
+					</div>
+					<div class="dg-chart-wrap">
+						<svg
+							id="svg-icen"
+							class="dg-svg"
+							viewBox="0 0 740 260"
+							role="img"
+							aria-label="Serie histórica ICEN 1950 a 2026"
+						></svg>
+						<div id="tip-icen" class="dg-tooltip"></div>
+					</div>
+					<div class="db-source-strip">
+						<div class="db-source-item">
+							<a
+								href="https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html"
+								target="_blank"
+								rel="noreferrer"
+								>CDC Sala Diaria</a
+							>
+							· <span class="st-ok">200 OK (hoy)</span>
+						</div>
+						<div class="db-source-item">
+							<a
+								href="https://app7.dge.gob.pe/maps2/shiny_dengue_heatmap_web/"
+								target="_blank"
+								rel="noreferrer"
+								>CDC Heatmap</a
+							>
+							· <span class="st-err">503 Too Many Users</span>
+						</div>
+						<div class="db-source-item">
+							<a
+								href="https://www.datosabiertos.gob.pe/dataset/vigilancia-epidemiol%C3%B3gica-de-dengue"
+								target="_blank"
+								rel="noreferrer"
+								>PNDA CSV</a
+							>
+							· <span class="st-warn">corta en 2025</span>
+						</div>
+						<div class="db-source-item">
+							<a
+								href="http://met.igp.gob.pe/datos/ICEN.txt"
+								target="_blank"
+								rel="noreferrer"
+								>IGP ICEN.txt</a
+							>
+							· <span class="st-ok">200 OK (921 m)</span>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section
+				class="db-table-section db-plate atl-crop"
+				aria-label="Tabla completa de jurisdicciones"
+			>
+				<div class="db-plate-head">
+					<div>
+						<span class="db-plate-tag">Lámina 05 · Ledger territorial</span>
+						<h2 class="db-plate-title">
+							25 departamentos canónicos + 4 DIRIS de Lima
+						</h2>
+						<p class="db-plate-sub" id="db-table-count">
+							29 jurisdicciones · Haz clic en cualquier fila para enfocarla
+							arriba.
+						</p>
+					</div>
+					<input
+						id="db-search"
+						class="db-search"
+						type="search"
+						placeholder="Filtrar departamento o macrorregión..."
+						aria-label="Filtrar jurisdicciones"
+					>
+				</div>
+				<div class="dg-table-wrap" style="margin:0; padding:0 0.9rem 0.6rem">
+					<table class="dg-table db-ledger-table">
+						<thead>
+							<tr>
+								<th>Jurisdicción</th>
+								<th class="num">
+									<button
+										type="button"
+										class="db-sort-btn is-sorted"
+										data-sort-col="total"
+									>
+										Casos 2026
+									</button>
+								</th>
+								<th class="num">
+									<button
+										type="button"
+										class="db-sort-btn"
+										data-sort-col="inc100k"
+									>
+										Inc / 100k
+									</button>
+								</th>
+								<th class="num">
+									<button
+										type="button"
+										class="db-sort-btn"
+										data-sort-col="se46"
+									>
+										SE 46
+									</button>
+								</th>
+								<th class="num">
+									<button
+										type="button"
+										class="db-sort-btn"
+										data-sort-col="accel4w"
+									>
+										Acel. 4 sem
+									</button>
+								</th>
+								<th class="num">
+									<button
+										type="button"
+										class="db-sort-btn"
+										data-sort-col="jump26vs24"
+									>
+										Salto 26/24
+									</button>
+								</th>
+								<th class="num">
+									<button
+										type="button"
+										class="db-sort-btn"
+										data-sort-col="pctProbTail"
+									>
+										% Prob.
+									</button>
+								</th>
+								<th class="num">
+									<button
+										type="button"
+										class="db-sort-btn"
+										data-sort-col="deaths"
+									>
+										Fall.
+									</button>
+								</th>
+								<th class="num">
+									<button type="button" class="db-sort-btn" data-sort-col="cfr">
+										CFR %
+									</button>
+								</th>
+								<th class="num">
+									<button
+										type="button"
+										class="db-sort-btn"
+										data-sort-col="projSe47"
+									>
+										Proy. SE 47
+									</button>
+								</th>
+								<th class="num">SE 35-46</th>
+							</tr>
+						</thead>
+						<tbody id="db-table-body"></tbody>
+					</table>
+				</div>
+			</section>
+		</details>
 
 		<div class="db-expl-banner">
 			<strong>Límites epistémicos y privacidad (Ley 29733):</strong>

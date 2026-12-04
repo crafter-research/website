@@ -515,6 +515,36 @@ body:has(.db-shell) .edge-patterns {
 	line-height: 1.45;
 	color: var(--dg-mute);
 }
+.db-more-macro {
+	margin-top: 1.25rem;
+}
+.db-more-summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.85rem 1rem;
+	border: 1px solid var(--dg-hair-2);
+	background: var(--dg-paper);
+	color: var(--dg-ink);
+	font-size: 0.84rem;
+	font-weight: 500;
+	cursor: pointer;
+	list-style: none;
+}
+.db-more-summary::-webkit-details-marker {
+	display: none;
+}
+.db-more-summary:hover {
+	border-color: var(--dg-signal);
+}
+.db-more-summary .mono {
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--dg-mute);
+}
 .db-geo-status {
 	margin-top: 0.3rem;
 	font: 500 0.66rem / 1.4 var(--font-mono);
