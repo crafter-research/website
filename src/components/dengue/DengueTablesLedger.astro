@@ -1,0 +1,431 @@
+---
+import katex from "katex";
+
+interface Props {
+	salaSha: string;
+	icenSha: string;
+}
+
+const { salaSha, icenSha } = Astro.props;
+
+const tex = (expr: string, displayMode = false) =>
+	katex.renderToString(expr, { displayMode, throwOnError: false });
+
+const eqWis = tex(
+	String.raw`\mathrm{WIS}_{\log} = \frac{1}{K + \tfrac{1}{2}} \left[ \frac{1}{2}\,|\tilde{y} - \tilde{m}| + \sum_{j=1}^{K} \left( \frac{\alpha_j}{2}(\tilde{u}_j - \tilde{l}_j) + (\tilde{l}_j - \tilde{y})_+ + (\tilde{y} - \tilde{u}_j)_+ \right) \right], \quad \tilde{x} = \log(x + 1),\ K = 11`,
+	true,
+);
+const inY = tex(String.raw`\tilde{y}`);
+const inM = tex(String.raw`\tilde{m}`);
+const inInt = tex(String.raw`[\tilde{l}_j, \tilde{u}_j]`);
+---
+
+<h3 class="dg-h3">Cuatro cifras de fallecidos circularon en 72 horas</h3>
+<p>
+	Entre el 1 y el 3 de diciembre circularon cuatro totales distintos de
+	fallecidos (143, 171, 204 y 227) con fechas de corte y definiciones
+	diferentes. La diferencia entre los 227 de la nota del MINSA (corte del 30 de
+	noviembre) y los 204 de la Sala Diaria del CDC (3 de diciembre) no tiene
+	explicación pública. Solicitaremos aclaración documental al CDC antes de
+	interpretarla.
+</p>
+
+<div class="dg-table-wrap">
+	<table class="dg-table">
+		<thead>
+			<tr>
+				<th>Fuente</th>
+				<th>Publicado</th>
+				<th>Corte</th>
+				<th class="num">Relacionados</th>
+				<th class="num">En investigación</th>
+				<th class="num">Total</th>
+				<th>Nota</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td>
+					<a
+						href="https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html"
+						target="_blank"
+						rel="noreferrer"
+						>Sala Diaria del CDC</a
+					>
+				</td>
+				<td class="mono">2026-12-03</td>
+				<td class="mono">03 dic 08:00</td>
+				<td class="num">164</td>
+				<td class="num">40</td>
+				<td class="num">204</td>
+				<td>Fuente primaria estructurada con 140.594 casos</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://www.gob.pe/institucion/minsa/noticias/1483616-minsa-mas-de-125-000-personas-se-recuperaron-del-dengue-en-el-peru"
+						target="_blank"
+						rel="noreferrer"
+						>Nota de prensa del MINSA</a
+					>
+				</td>
+				<td class="mono">2026-12-02</td>
+				<td class="mono">30 nov</td>
+				<td class="num">-</td>
+				<td class="num">-</td>
+				<td class="num">227</td>
+				<td>Reporta 131.596 casos; discrepancia de 227 a 204 sin aclarar</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://rpp.pe/peru/actualidad/dengue-en-peru-cual-es-la-situacion-actual-y-que-regiones-registran-mas-casos-noticia-1720984"
+						target="_blank"
+						rel="noreferrer"
+						>Entrevista del CDC en RPP</a
+					>
+				</td>
+				<td class="mono">2026-12-02</td>
+				<td class="mono">02 dic</td>
+				<td class="num">-</td>
+				<td class="num">-</td>
+				<td class="num">143</td>
+				<td>
+					Cita 135.883 casos y "fallecidos relacionados con esta enfermedad"
+				</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://efe.com/salud/2026-12-01/peru-casos-dengue-crecimiento-muertes-2026/"
+						target="_blank"
+						rel="noreferrer"
+						>Despacho de EFE</a
+					>
+				</td>
+				<td class="mono">2026-12-01</td>
+				<td class="mono">SE 46 (15 a 21 nov)</td>
+				<td class="num">-</td>
+				<td class="num">-</td>
+				<td class="num">171</td>
+				<td>Reporta 125.811 casos con un corte anterior en dos semanas</td>
+			</tr>
+		</tbody>
+	</table>
+</div>
+
+<h2 class="dg-h2" id="ledger">
+	Qué medimos desde hoy y cuándo lo damos por fallido
+</h2>
+<p>
+	Crafter Research abre el proyecto <code>dengue-ledger</code> (experimento
+	<code>X2</code>), un archivo versionado y un registro público de predicciones.
+	Consultamos la Sala Diaria del CDC cada hora y guardamos una copia nueva cada
+	vez que cambia. Publicamos la huella <code>sha256</code> de cada captura con
+	sello de tiempo en OpenTimestamps y las series por departamento.
+</p>
+<p>
+	Guardamos el archivo HTML crudo en un repositorio privado por precaución hasta
+	tener opinión legal sobre la Ley 29733 de Protección de Datos Personales, pues
+	comparar tablas distritales día a día podría exponer casos individuales en
+	distritos pequeños. El preregistro fija tres hipótesis en orden y sus reglas
+	de descarte antes de analizar la semana 49.
+</p>
+
+<div class="dg-belief-grid">
+	<div class="dg-belief-card">
+		<div class="dg-belief-id">
+			<span>B0 · Medición</span><span data-state="pending">Desde SE 49</span>
+		</div>
+		<h4>La última semana cerrada llega incompleta</h4>
+		<p>
+			En al menos 6 de 8 semanas cerradas, el conteo nacional publicado cuatro
+			días después del cierre es menor a 85% de su conteo a ocho semanas.
+		</p>
+		<div class="dg-kill-line">
+			Se descarta si en 3 o más de esas 8 semanas el conteo inicial ya supera el
+			umbral de completitud fijado en la enmienda del preregistro.
+		</div>
+	</div>
+	<div class="dg-belief-card">
+		<div class="dg-belief-id">
+			<span>B1 · Retraso</span><span data-state="pending">Sellado previo</span>
+		</div>
+		<h4>El modelo de retraso mejora el conteo crudo</h4>
+		<p>
+			En las tres últimas semanas cerradas, la ecuación 3 obtiene menor error
+			logarítmico (23 cuantiles) que el conteo crudo y que repetir la última
+			semana completa.
+		</p>
+		<div class="dg-kill-line">
+			Se descarta si su error relativo es 1,0 o más tras 12 semanas resueltas, o
+			si el intervalo del 90% cubre menos de 70% de los valores reales.
+		</div>
+	</div>
+	<div class="dg-belief-card">
+		<div class="dg-belief-id">
+			<span>B2 · Pronóstico</span
+			><span data-state="pending">Preregistrada</span>
+		</div>
+		<h4>Clima y serotipo mejoran el pronóstico a 4 semanas</h4>
+		<p>
+			Arranca tras reunir 10 semanas propias de retraso y sumar un epidemiólogo
+			firmante. Compite contra persistencia, estacionalidad simple y un modelo
+			autorregresivo binomial negativo.
+		</p>
+		<div class="dg-kill-line">
+			Se descarta si el error relativo es 1,0 o más al cierre (SE 26 de 2027), o
+			queda no concluyente si el intervalo del 95% incluye 1,0.
+		</div>
+	</div>
+</div>
+
+<p>
+	Ninguna estimación de retraso (B1) se publica en vivo hasta completar al menos
+	8 semanas resueltas, lograr una cobertura de 80% a 97% en su intervalo del 90%
+	y recibir firma de un epidemiólogo externo.
+</p>
+
+<h3 class="dg-h3">Cómo puntuamos cada predicción</h3>
+<p>
+	Cada predicción semanal entrega 23 cuantiles (la mediana y 11 intervalos
+	centrados, formato FluSight) y se evalúa con el puntaje de intervalo ponderado
+	en escala logarítmica (<a
+		class="cite-chip"
+		href="https://doi.org/10.1371/journal.pcbi.1008618"
+		target="_blank"
+		rel="noreferrer"
+		>Bracher et al., 2021</a
+	>;
+	<a
+		class="cite-chip"
+		href="https://doi.org/10.1371/journal.pcbi.1011393"
+		target="_blank"
+		rel="noreferrer"
+		>Bosse et al., 2023</a
+	>). Aplicamos el logaritmo al conteo real y a cada cuantil predicho para que
+	los departamentos más poblados no dominen el promedio.
+</p>
+
+<div class="dg-math-box">
+	<div class="dg-math-label">
+		<span>Puntaje de intervalo ponderado en escala logarítmica</span>
+		<span>Bracher et al., 2021 · Bosse et al., 2023</span>
+	</div>
+	<div class="dg-math-render" set:html={eqWis} />
+	<p class="dg-math-note">
+		<span set:html={inY} />
+		es el logaritmo del conteo real,
+		<span set:html={inM} />
+		es el logaritmo de la mediana predicha y
+		<span set:html={inInt} />
+		es cada intervalo central en escala logarítmica.
+	</p>
+</div>
+
+<p>
+	La corrida termina en la semana epidemiológica 26 de 2027. Si pasan 48 horas
+	sin un corte nuevo, la página muestra un aviso de datos congelados. Si la
+	fuente permanece caída 14 días consecutivos, la corrida se cierra como
+	interrumpida y pasa al registro público de hipótesis cerradas.
+</p>
+
+<div class="dg-boundary-box">
+	<h3>Límites de esta página</h3>
+	<ul>
+		<li>
+			El retraso de reporte es habitual en la vigilancia del dengue y no explica
+			la discrepancia de fallecidos entre la nota del MINSA y la Sala Diaria.
+		</li>
+		<li>
+			Esta página no sustituye las alertas sanitarias del MINSA ni pronostica la
+			fecha o la altura del pico de 2027.
+		</li>
+		<li>
+			Las gráficas operan a nivel departamental porque un mapa público de
+			domicilios expondría datos sensibles de pacientes.
+		</li>
+		<li>
+			Railly Hugo y el equipo de ingeniería de Crafter Research firman la
+			arquitectura de datos y la evaluación. Las afirmaciones epidemiológicas
+			esperan la firma de un epidemiólogo externo.
+		</li>
+	</ul>
+</div>
+
+<h2 class="dg-h2" id="fuentes">
+	Anexo con las fuentes oficiales verificadas al 3 de diciembre de 2026
+</h2>
+<p>
+	Los datos públicos de dengue de 2026 están repartidos en ocho plataformas con
+	formatos incompatibles. Sin un archivo de versiones, medir el retraso de
+	reporte depende de capturas sueltas en Wayback Machine.
+</p>
+
+<div class="dg-table-wrap">
+	<table class="dg-table">
+		<thead>
+			<tr>
+				<th>Fuente oficial</th>
+				<th>Cobertura verificada</th>
+				<th>Tecnología</th>
+				<th>Estado al 3 de diciembre de 2026</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td>
+					<a
+						href="https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html"
+						target="_blank"
+						rel="noreferrer"
+						>CDC Sala Diaria</a
+					>
+				</td>
+				<td>
+					Casos, defunciones, 29 series semanales 2023-2026 y acumulados
+					distritales
+				</td>
+				<td class="mono">Flexdashboard (38 JSON)</td>
+				<td>
+					Activa (HTTP 200, 18,9 MB). Se sobrescribe cada día sin historial
+					público.
+				</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://www.datosabiertos.gob.pe/dataset/vigilancia-epidemiol%C3%B3gica-de-dengue"
+						target="_blank"
+						rel="noreferrer"
+						>PNDA Datos Abiertos</a
+					>
+				</td>
+				<td>Microdatos por distrito, edad, sexo y semana (2000-2025)</td>
+				<td class="mono">CSV 112 MB y CKAN</td>
+				<td>
+					Actualizado el 22 de octubre de 2026, pero corta en 2025 sin datos de
+					2026.
+				</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://app7.dge.gob.pe/maps2/shiny_dengue_heatmap_web/"
+						target="_blank"
+						rel="noreferrer"
+						>CDC Mapa de Calor</a
+					>
+				</td>
+				<td>
+					Casos autóctonos georreferenciados del 1 de julio al 21 de noviembre
+				</td>
+				<td class="mono">R Shiny y Leaflet</td>
+				<td>
+					Caída con HTTP 503 Too Many Users; cuando falta dirección asigna la
+					coordenada del establecimiento de salud.
+				</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://testappgeo.dge.gob.pe/"
+						target="_blank"
+						rel="noreferrer"
+						>CDC Sala Integrada (Geo CDC)</a
+					>
+				</td>
+				<td>Vigilancia entomológica, indicadores y oferta hospitalaria</td>
+				<td class="mono">Power BI embebido</td>
+				<td>Sin exportación CSV; consultas en formato propietario.</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://www.gob.pe/institucion/ins/campa%C3%B1as/145331-dashboards-institucionales-de-informacion-y-vigilancia"
+						target="_blank"
+						rel="noreferrer"
+						>INS Laboratorio y Serotipos</a
+					>
+				</td>
+				<td>Pruebas NetLab v2 diarias y circulación de serotipos</td>
+				<td class="mono">Power BI y PDF</td>
+				<td>Actualización diaria en Power BI sin descarga CSV abierta.</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://www.arcgis.com/home/item.html?id=48623071bb274b0786c089982c0178d4"
+						target="_blank"
+						rel="noreferrer"
+						>DIRIS Lima Este Ovitrampas</a
+					>
+				</td>
+				<td>Ovitrampas georreferenciadas de Lima Este</td>
+				<td class="mono">ArcGIS CSV (79 KB)</td>
+				<td>
+					CSV público y descargable, congelado en la semana 12 (abril 2026).
+				</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="https://public.tableau.com/app/profile/ogei.minsa.peru.2025/viz/VacunacioncontraelDengue/Dengue"
+						target="_blank"
+						rel="noreferrer"
+						>OGEI Vacunación Qdenga</a
+					>
+				</td>
+				<td>Avance de vacunación tetravalente (10 a 20 años)</td>
+				<td class="mono">Tableau Public</td>
+				<td>Última actualización visible en septiembre de 2026 sin API.</td>
+			</tr>
+			<tr>
+				<td>
+					<a
+						href="http://met.igp.gob.pe/datos/ICEN.txt"
+						target="_blank"
+						rel="noreferrer"
+						>IGP ICEN</a
+					>
+					y
+					<a
+						href="https://observatorio.senamhi.gob.pe/investigadores"
+						target="_blank"
+						rel="noreferrer"
+						>SENAMHI</a
+					>
+				</td>
+				<td>El Niño Costero (1950-2026), estaciones y grilla PISCO 0,1°</td>
+				<td class="mono">Texto plano y REST</td>
+				<td>
+					Descarga directa en texto plano; últimos meses del ICEN son
+					preliminares.
+				</td>
+			</tr>
+		</tbody>
+	</table>
+</div>
+
+<dl class="dg-foot">
+	<div>
+		<dt>Fuente epidemiológica</dt>
+		<dd>CDC Perú · sala_diaria_dengue.html (03-12-2026 08:00)</dd>
+	</div>
+	<div>
+		<dt>SHA-256 Sala Diaria</dt>
+		<dd>{salaSha}</dd>
+	</div>
+	<div>
+		<dt>SHA-256 ICEN.txt (IGP)</dt>
+		<dd>{icenSha}</dd>
+	</div>
+	<div>
+		<dt>Dataset JSON</dt>
+		<dd>
+			<a href="/dengue/data/snapshot-2026-12-03.json"
+				>/dengue/data/snapshot-2026-12-03.json</a
+			>
+		</dd>
+	</div>
+</dl>

@@ -1,0 +1,258 @@
+---
+interface Props {
+	salaSha: string;
+}
+
+const { salaSha } = Astro.props;
+---
+
+<div class="dg-eyebrow">
+	<span>Nota de investigación · Experimento X2</span>
+	<span class="dg-badge">Fuente CDC · 03-12-2026 08:00 PET</span>
+	<a class="dg-badge" href="/dengue/dashboard">Explorar mapa distrital</a>
+</div>
+
+<h1 class="dg-h1">El brote de dengue de 2026 llegó antes del verano</h1>
+
+<div class="dg-byline">
+	<span>Railly Hugo · Crafter Research</span>
+	<span>·</span>
+	<span>Ingeniería y métodos (pendiente de revisión epidemiológica)</span>
+	<span>·</span>
+	<span>3 de diciembre de 2026</span>
+	<span>·</span>
+	<a
+		href="/dengue/data/snapshot-2026-12-03.json"
+		target="_blank"
+		rel="noreferrer"
+	>
+		sha256: {salaSha.slice(0, 12)}
+	</a>
+</div>
+
+<section
+	class="article-abstract flex flex-col gap-4"
+	aria-labelledby="dg-abstract-heading"
+>
+	<h2 id="dg-abstract-heading" class="text-lg font-medium tracking-tight">
+		Resumen
+	</h2>
+	<div class="article-abstract-body">
+		<p>
+			El brote de dengue de 2026 llegó antes del verano. Entre las semanas
+			epidemiológicas 40 y 46, del 4 de octubre al 21 de noviembre, el Perú
+			notificó 64.636 casos en la Sala Diaria del CDC. En las mismas semanas
+			hubo 10.836 casos en 2023, 4.451 en 2024 y 1.643 en 2025. En Lima
+			Metropolitana el conteo pasó de 40 casos en 2024 a 6.110 en 2026.
+		</p>
+		<p>
+			Dos cambios coinciden con este brote. El Índice Costero El Niño preliminar
+			del IGP marcó +4,50 en septiembre de 2026, por encima de cualquier mes
+			registrado desde 1950 si se confirma. El serotipo DENV-3 también pasó a
+			dominar las muestras tipificadas por el INS, tras representar 7,9% en 2024
+			y 68,0% en el segundo semestre de 2025.
+		</p>
+		<p>
+			La caída de la semana 48 no muestra una baja real de contagios. Esa semana
+			recién cierra el 5 de diciembre y llega incompleta por construcción. Desde
+			el 3 de diciembre archivamos cada versión nueva de la Sala Diaria del CDC
+			para medir cuánto sube cada semana después de publicarse y puntuar
+			predicciones selladas antes de conocer el resultado. Los datos y métodos
+			están firmados por ingeniería en Crafter Research, y ningún epidemiólogo
+			ha revisado todavía este texto.
+		</p>
+	</div>
+</section>
+
+<div class="dg-kpi-strip">
+	<div class="dg-kpi">
+		<div class="dg-kpi-label">Casos 2026 al 3 de diciembre</div>
+		<div class="dg-kpi-val">140.594</div>
+		<div class="dg-kpi-sub">96.032 confirmados y 44.562 probables</div>
+	</div>
+	<div class="dg-kpi">
+		<div class="dg-kpi-label">Lima, semanas 40 a 46</div>
+		<div class="dg-kpi-val">153 veces</div>
+		<div class="dg-kpi-sub">6.110 casos en 2026 frente a 40 en 2024</div>
+	</div>
+	<div class="dg-kpi">
+		<div class="dg-kpi-label">ICEN de septiembre de 2026</div>
+		<div class="dg-kpi-val is-anomaly">+4,50<span class="prov">*</span></div>
+		<div class="dg-kpi-sub">Máximo desde 1950 si se confirma (preliminar)</div>
+	</div>
+	<div class="dg-kpi">
+		<div class="dg-kpi-label">DENV-3 en muestras tipificadas</div>
+		<div class="dg-kpi-val">91,1%</div>
+		<div class="dg-kpi-sub">Frente a 7,9% en 2024, datos del INS</div>
+	</div>
+</div>
+
+<h2 class="dg-h2">La fecha del brote importa más que el acumulado anual</h2>
+<p>
+	En noviembre de 2026 el Perú registra volúmenes semanales que en años previos
+	aparecían entre marzo y mayo. Durante las epidemias de 2023 (256.641 casos) y
+	2024 (271.531 casos), noviembre fue temporada baja. Este año los casos
+	subieron en primavera.
+</p>
+<p>
+	Varias comparaciones públicas dividen el acumulado anual de 2026 entre el de
+	2025, con una letalidad parecida de 0,15%, y concluyen que hay calma. Ese
+	cálculo mezcla doce meses y esconde en qué semana llegan los contagios. En
+	mayo de 2020, Ragi Burhum advirtió en
+	<a
+		href="https://medium.com/@rburhum/el-martillazo-y-el-huayno-278716f49938"
+		target="_blank"
+		rel="noreferrer"
+		>El Martillazo y el Huayno</a
+	>
+	que los acumulados se mueven lento justo cuando la curva semanal acelera.
+</p>
+
+<figure class="dg-figure atl-crop">
+	<div class="dg-figure-head">
+		<div>
+			<p class="dg-figure-title">
+				Casos semanales de 2023 a 2026 por jurisdicción
+			</p>
+			<p class="dg-figure-sub">
+				Selecciona una región o mueve el cursor sobre la lámina. Datos de la
+				Sala Diaria del CDC del 3 de diciembre de 2026 a las 08:00.
+			</p>
+		</div>
+	</div>
+	<div id="c1-controls" class="dg-controls"></div>
+	<div class="dg-chart-wrap">
+		<svg
+			id="svg-calendar"
+			class="dg-svg"
+			viewBox="0 0 740 310"
+			role="img"
+			aria-label="Casos semanales de dengue de 2023 a 2026"
+		></svg>
+		<div id="tip-calendar" class="dg-tooltip"></div>
+	</div>
+	<div id="c1-stats" class="dg-stats"></div>
+	<figcaption class="dg-figcaption">
+		Casos por semana de inicio de síntomas. En la semana 46, Lima Metropolitana
+		pasó de 4 casos en 2024 a 2.010 en 2026, y el país pasó de 969 a 14.210. El
+		tramo punteado de las semanas 47 y 48 está incompleto por retraso de
+		reporte.
+	</figcaption>
+</figure>
+
+<div class="dg-table-wrap">
+	<table class="dg-table">
+		<thead>
+			<tr>
+				<th>Jurisdicción (semanas 40 a 46)</th>
+				<th class="num">2023</th>
+				<th class="num">2024</th>
+				<th class="num">2025</th>
+				<th class="num">2026</th>
+				<th>Pico semanal previo</th>
+				<th class="num">2026 a 2024</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td>Perú</td>
+				<td class="num">10.836</td>
+				<td class="num">4.451</td>
+				<td class="num">1.643</td>
+				<td class="num">64.636</td>
+				<td>Semana 14 de 2024 (21.628)</td>
+				<td class="num">14,5</td>
+			</tr>
+			<tr>
+				<td>La Libertad</td>
+				<td class="num">1.912</td>
+				<td class="num">63</td>
+				<td class="num">1</td>
+				<td class="num">15.877</td>
+				<td>Semana 11 de 2024 (4.382)</td>
+				<td class="num">252,0</td>
+			</tr>
+			<tr>
+				<td>Lambayeque</td>
+				<td class="num">962</td>
+				<td class="num">89</td>
+				<td class="num">6</td>
+				<td class="num">13.986</td>
+				<td>Semana 20 de 2023 (2.956)</td>
+				<td class="num">157,1</td>
+			</tr>
+			<tr>
+				<td>Piura</td>
+				<td class="num">1.691</td>
+				<td class="num">487</td>
+				<td class="num">50</td>
+				<td class="num">11.034</td>
+				<td>Semana 20 de 2023 (8.151)</td>
+				<td class="num">22,7</td>
+			</tr>
+			<tr>
+				<td>Lima Metropolitana</td>
+				<td class="num">180</td>
+				<td class="num">40</td>
+				<td class="num">3</td>
+				<td class="num">6.110</td>
+				<td>Semana 16 de 2024 (8.826)</td>
+				<td class="num">152,8</td>
+			</tr>
+		</tbody>
+	</table>
+</div>
+<p>
+	Elegimos 2024 en la última columna porque fue el año con mayor total histórico
+	del Perú. Contra 2023 el salto nacional en esas siete semanas es de 6,0 veces,
+	y contra 2025 es de 39,3 veces. Las razones sobre bases pequeñas, como 63
+	casos en La Libertad en 2024, deben leerse junto con los conteos absolutos.
+</p>
+
+<figure class="dg-figure atl-crop" id="mapa">
+	<div class="dg-figure-head">
+		<div>
+			<p class="dg-figure-title">
+				Incidencia por departamento y detalle de Lima y Callao
+			</p>
+			<p class="dg-figure-sub">
+				Haz clic o navega con Tab sobre cualquier departamento para sincronizar
+				las series temporales.
+			</p>
+		</div>
+		<div class="dg-controls" style="margin:0">
+			<button type="button" class="dg-chip active" data-map-metric="inc100k">
+				Incidencia por 100.000
+			</button>
+			<button type="button" class="dg-chip" data-map-metric="jump26vs24">
+				Salto frente a 2024
+			</button>
+			<button type="button" class="dg-chip" data-map-metric="pctProbTail">
+				Probables en la cola
+			</button>
+		</div>
+	</div>
+	<div class="dg-map-layout">
+		<div class="dg-map-stage">
+			<svg
+				id="svg-map"
+				class="dg-svg"
+				viewBox="0 0 340 480"
+				role="img"
+				aria-label="Mapa de dengue en los 24 departamentos del Perú y el Callao"
+			></svg>
+			<div id="tip-map" class="dg-tooltip"></div>
+		</div>
+		<div class="dg-map-side">
+			<div id="map-detail"></div>
+			<div id="map-inset"></div>
+			<div id="map-legend" class="dg-legend-wrap"></div>
+		</div>
+	</div>
+	<figcaption class="dg-figcaption">
+		Casos acumulados en los 24 departamentos y el Callao. La suma coincide con
+		el total nacional de 140.594 casos y 204 fallecidos. Huancavelica y Tacna no
+		registran casos en la tabla del 3 de diciembre y aparecen con trama gris. El
+		mapa se queda a nivel departamental para no exponer domicilios de pacientes.
+	</figcaption>
+</figure>

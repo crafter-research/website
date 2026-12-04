@@ -1,0 +1,460 @@
+---
+import katex from "katex";
+
+interface Props {
+	icenSha: string;
+}
+
+const { icenSha } = Astro.props;
+
+const tex = (expr: string, displayMode = false) =>
+	katex.renderToString(expr, { displayMode, throwOnError: false });
+
+const eqCovid = tex(
+	String.raw`P(k_t \mid R_t) = \mathrm{Poisson}\!\left(k_{t-1}\, e^{\gamma (R_t - 1)}\right), \quad \gamma = \frac{1}{\text{intervalo serial}}\ (\text{días}^{-1})`,
+	true,
+);
+const eqEip = tex(
+	String.raw`\mathbb{E}[\mathrm{EIP}(T)] = \exp\!\left(\exp(2{,}9 - 0{,}08\,T) + \frac{1}{2\tau}\right)\ \text{días}, \quad \tau = 4{,}9`,
+	true,
+);
+const eqRtThermal = tex(
+	String.raw`R_t = \frac{\hat{I}_t}{\sum_{s=1}^{S} w_s(\bar{T}_{t-s})\,\hat{I}_{t-s}}`,
+	true,
+);
+const eqNowcast = tex(
+	String.raw`N_{t,d} \sim \mathrm{NegBin}(\mu_{t,d},\,\phi), \quad \log \mu_{t,d} = \alpha_t + \beta_d, \quad \hat{N}_t = \sum_{d=0}^{D} \hat{N}_{t,d}`,
+	true,
+);
+const inRt = tex("R_t");
+const inRtT = tex("R_t(T)");
+const inT = tex("T");
+const inTau = tex(String.raw`\tau`);
+const inIt = tex(String.raw`\hat{I}_t`);
+const inWs = tex(String.raw`w_s(\bar{T}_{t-s})`);
+const inNtd = tex("N_{t,d}");
+const inAlpha = tex(String.raw`\alpha_t`);
+const inBeta = tex(String.raw`\beta_d`);
+const inPhi = tex(String.raw`\phi`);
+---
+
+<h2 class="dg-h2">El mar caliente y el serotipo DENV-3 coinciden en 2026</h2>
+<p>
+	El
+	<span
+		class="term"
+		tabindex="0"
+		data-tip="Media móvil de tres meses de la anomalía de temperatura superficial del mar en la región Niño 1+2 frente a la costa peruana, publicada por el IGP."
+		>Índice Costero El Niño (ICEN)</span
+	>
+	del
+	<a
+		href="http://met.igp.gob.pe/datos/ICEN.txt"
+		target="_blank"
+		rel="noreferrer"
+		>IGP</a
+	>
+	subió cada mes de 2026, desde -0,06 en enero hasta +3,98 en agosto y +4,50 en
+	septiembre. El valor de septiembre es preliminar. Si se confirma, superará los
+	máximos previos desde 1950, que fueron +4,32 en junio de 1983, +4,08 en
+	noviembre de 1997 (con +3,49 en enero de 1998), +2,92 en julio de 2023 y +1,31
+	en marzo de 2017.
+</p>
+<p>
+	Un mar más cálido suele elevar la temperatura del aire en la costa, aunque
+	este análisis todavía no incorpora series de estaciones meteorológicas de
+	2026. Un estudio del SENAMHI y el CDC Perú con datos distritales de 2001 a
+	2022 (<a
+		class="cite-chip"
+		href="https://doi.org/10.1016/j.joclim.2025.100546"
+		target="_blank"
+		rel="noreferrer"
+		>Laura et al., 2025</a
+	>) halló que cruzar ciertos umbrales climáticos en una ventana de 20 semanas,
+	con la temperatura del aire como variable frecuente, se asoció con alzas de
+	incidencia de 7 veces en la costa norte y de 53 veces en la costa central y la
+	selva alta norte.
+</p>
+
+<figure class="dg-figure atl-crop">
+	<div class="dg-figure-head">
+		<div>
+			<p class="dg-figure-title">
+				Índice Costero El Niño mensual de 1950 a 2026
+			</p>
+			<p class="dg-figure-sub">
+				921 meses del archivo <code>ICEN.txt</code> del IGP (sha256:
+				{icenSha.slice(0, 12)}). Pasa el cursor sobre cada mes.
+			</p>
+		</div>
+		<div class="dg-controls" style="margin:0">
+			<button type="button" class="dg-chip" data-icen-yr="1950">
+				1950-2026
+			</button>
+			<button type="button" class="dg-chip active" data-icen-yr="1980">
+				1980-2026
+			</button>
+			<button type="button" class="dg-chip" data-icen-yr="2015">
+				2015-2026
+			</button>
+		</div>
+	</div>
+	<div class="dg-chart-wrap">
+		<svg
+			id="svg-icen"
+			class="dg-svg"
+			viewBox="0 0 740 260"
+			role="img"
+			aria-label="Serie histórica del Índice Costero El Niño de 1950 a 2026"
+		></svg>
+		<div id="tip-icen" class="dg-tooltip"></div>
+	</div>
+	<figcaption class="dg-figcaption">
+		Anomalía térmica marina mensual en la región Niño 1+2 según el IGP. Las
+		barras en color de anomalía superan +3,0, el rango extraordinario de la
+		escala del ENFEN. Septiembre de 2026 aparece con trama por ser dato
+		preliminar.
+	</figcaption>
+</figure>
+
+<p>
+	El serotipo dominante también cambió. En 2023 y 2024 circularon sobre todo
+	DENV-1 y DENV-2. En el segundo semestre de 2025 hasta la semana 49, el
+	<a
+		class="cite-chip"
+		href="https://boletin.ins.gob.pe/numeros/2025/31-3/vigilancia-serotipos-virus-dengue-peru-segundo-semestre/"
+		target="_blank"
+		rel="noreferrer"
+		>Boletín del INS 2025;31(3)</a
+	>
+	reportó 68,0% de DENV-3 en 1.091 muestras con serotipo identificado (de 2.442
+	pruebas moleculares y 48.697 muestras diagnósticas), advirtiendo que la
+	cobertura de tipificación no es aleatoria por carga viral, logística y stock
+	de reactivos. El 30 de octubre de 2026,
+	<a
+		class="cite-chip"
+		href="https://larepublica.pe/sociedad/2026/10/30/dengue-en-peru-un-serotipo-concentra-el-91-de-los-identificados-y-vacunacion-pierde-impulso-en-octubre-2013120"
+		target="_blank"
+		rel="noreferrer"
+		>La República</a
+	>
+	reportó con datos del INS que DENV-3 llegó a 91,1% en 2026 frente a 7,9% en
+	2024, sin publicar el tamaño muestral de ese corte. Ambos cambios coinciden en
+	el tiempo con el brote de primavera, aunque sin datos locales de aire ni de
+	inmunidad no medimos cuánto aporta cada factor.
+</p>
+
+<h2 class="dg-h2" id="formulas">
+	La temperatura acorta el ciclo del virus en el mosquito
+</h2>
+<p>
+	Con temperaturas más altas del aire, el mosquito Aedes aegypti tarda menos
+	días en volverse contagioso tras picar a una persona infectada. Ese lapso se
+	llama
+	<span
+		class="term"
+		tabindex="0"
+		data-tip="Extrinsic Incubation Period. Días desde que el mosquito pica a una persona con virus en sangre hasta que puede transmitirlo al picar de nuevo."
+		>periodo de incubación extrínseco (EIP)</span
+	>.
+	<a
+		class="cite-chip"
+		href="https://doi.org/10.1371/journal.pone.0050972"
+		target="_blank"
+		rel="noreferrer"
+		>Chan y Johansson (2012)</a
+	>
+	ajustaron un modelo bayesiano log-normal sobre 146 observaciones de EIP en
+	ocho estudios y 204 de incubación humana.
+</p>
+
+<div class="dg-math-box">
+	<div class="dg-math-label">
+		<span>Incubación del virus en el mosquito según temperatura</span>
+		<span>Chan y Johansson, 2012</span>
+	</div>
+	<div class="dg-math-render" set:html={eqEip} />
+	<p class="dg-math-note">
+		<span set:html={inT} />
+		es la temperatura media del aire en grados Celsius y
+		<span set:html={inTau} />
+		es la precisión de la distribución log-normal.
+	</p>
+</div>
+
+<p>
+	En la distribución posterior completa del estudio, el EIP medio baja de 15
+	días a 25 °C (95% entre 5 y 33 días) a 6,5 días a 30 °C (95% entre 2 y 15
+	días), con una incubación humana media de 5,9 días. Evaluar de forma puntual
+	los coeficientes redondeados de su Tabla 2 produce valores cercanos (alrededor
+	de 43 días a 20 °C, 13 días a 25 °C y 5,8 días a 30 °C). Como un mosquito
+	adulto vive pocas semanas, el calor acorta el ciclo y amplía los días en que
+	puede transmitir el virus.
+</p>
+
+<p>
+	En mayo de 2020, Burhum estimó el número reproductivo efectivo
+	<span set:html={inRt} />
+	de la COVID-19 con el método de
+	<a
+		class="cite-chip"
+		href="https://doi.org/10.1371/journal.pone.0002185"
+		target="_blank"
+		rel="noreferrer"
+		>Bettencourt y Ribeiro (2008)</a
+	>, que supone un intervalo fijo entre contagios.
+</p>
+
+<div class="dg-math-box is-reference">
+	<div class="dg-math-label">
+		<span>Referencia de 2020 para COVID-19</span>
+		<span>Bettencourt y Ribeiro, 2008</span>
+	</div>
+	<div class="dg-math-render" set:html={eqCovid} />
+</div>
+
+<p>
+	En el dengue, el intervalo entre contagios depende de la temperatura porque
+	incluye el EIP.
+	<a
+		class="cite-chip"
+		href="https://doi.org/10.1016/j.epidem.2018.05.011"
+		target="_blank"
+		rel="noreferrer"
+		>Codeço et al. (2018)</a
+	>
+	incorporaron esa variación térmica en la ecuación de renovación.
+</p>
+
+<div class="dg-math-box">
+	<div class="dg-math-label">
+		<span>Número reproductivo con intervalo térmico</span>
+		<span>Codeço et al., 2018</span>
+	</div>
+	<div class="dg-math-render" set:html={eqRtThermal} />
+	<p class="dg-math-note">
+		<span set:html={inIt} />
+		son los casos semanales corregidos por retraso de reporte y
+		<span set:html={inWs} />
+		es la fracción de contagios que ocurre s semanas después según la
+		temperatura media de ese tramo.
+	</p>
+</div>
+
+<p>
+	Usamos <span set:html={inRtT} /> para explicar el mecanismo. Como nadie
+	observa <span set:html={inRt} /> de forma directa, nuestro registro público no
+	lo puntúa y evalúa solo conteos de casos que publicará el CDC.
+</p>
+
+<figure class="dg-figure atl-crop">
+	<div class="dg-figure-head">
+		<div>
+			<p class="dg-figure-title">
+				Simulación ilustrativa del ciclo viral según la temperatura
+			</p>
+			<p class="dg-figure-sub">
+				Mueve la temperatura media del aire para ver cómo cambia el EIP con los
+				coeficientes redondeados de la Tabla 2 de Chan y Johansson (2012).
+			</p>
+		</div>
+	</div>
+	<div class="dg-controls">
+		<button type="button" class="dg-chip" data-temp-preset="20.0">20 °C</button>
+		<button type="button" class="dg-chip active" data-temp-preset="25.0">
+			25 °C
+		</button>
+		<button type="button" class="dg-chip" data-temp-preset="28.0">28 °C</button>
+		<button type="button" class="dg-chip" data-temp-preset="30.0">30 °C</button>
+	</div>
+	<div class="dg-slider-row">
+		<input
+			id="temp-slider"
+			type="range"
+			min="18"
+			max="32"
+			step="0.5"
+			value="25.0"
+			aria-label="Temperatura media del aire en grados Celsius"
+		>
+		<div id="temp-readout" class="dg-slider-readout">25,0 °C</div>
+	</div>
+	<div class="dg-chart-wrap">
+		<svg
+			id="svg-thermal"
+			class="dg-svg"
+			viewBox="0 0 740 205"
+			role="img"
+			aria-label="Diagrama interactivo de incubación viral en humano y mosquito según temperatura"
+		></svg>
+	</div>
+	<div id="c3-stats" class="dg-stats"></div>
+	<figcaption class="dg-figcaption">
+		Las barras muestran la incubación media en humanos (5,9 días) y el EIP
+		calculado de forma puntual con la ecuación 1 (13,0 días a 25 °C y 5,8 días a
+		30 °C; las medias posteriores completas del estudio son 15 y 6,5 días). La
+		línea vertical marca una referencia ilustrativa de 20 días de vida adulta y
+		no sale de mediciones de campo de 2026.
+	</figcaption>
+</figure>
+
+<h2 class="dg-h2">La cola de la curva llega incompleta</h2>
+<p>
+	En la Sala Diaria del CDC cada caso se anota en la semana en que empezaron sus
+	síntomas, pero entra al sistema días o semanas después. La semana 48 va del 29
+	de noviembre al 5 de diciembre, así que al corte del 3 de diciembre solo
+	contiene cinco días. La semana 47 llevaba cinco días desde su cierre.
+</p>
+<p>
+	Entre las semanas 44 y 46 los casos confirmados se mantuvieron cerca de 5.600
+	por semana (5.637, 5.699 y 5.553), mientras el total subió de 11.371 a 14.210.
+	El aumento vino de los casos probables, pacientes con diagnóstico clínico sin
+	confirmación de laboratorio todavía, que pasaron de 21,5% en la semana 39 a
+	60,9% en la semana 46, 69,8% en la semana 47 y 86,0% en la semana 48.
+</p>
+<p>
+	Este patrón es compatible con un cuello de botella en la red de laboratorios
+	NetLab, aunque no tenemos datos diarios de procesamiento de noviembre para
+	medirlo. Por eso nuestro registro puntúa confirmados más probables. El retraso
+	es generalizado en América.
+	<a
+		class="cite-chip"
+		href="https://doi.org/10.4269/ajtmh.26-0020"
+		target="_blank"
+		rel="noreferrer"
+		>Susong et al. (2026)</a
+	>
+	lo encontraron en 91,4% de 46 países y territorios de la OPS entre 2022 y
+	2025, con un promedio de 13,9 semanas hasta estabilizar los conteos.
+</p>
+<p>
+	Para estimar los casos que todavía faltan usaremos un modelo estadístico de
+	retraso de reporte basado en el método chain-ladder (<a
+		class="cite-chip"
+		href="https://doi.org/10.1017/s1357321700000222"
+		target="_blank"
+		rel="noreferrer"
+		>Renshaw y Verrall, 1998</a
+	>).
+</p>
+
+<div class="dg-math-box">
+	<div class="dg-math-label">
+		<span>Modelo de retraso de reporte (hipótesis B1)</span>
+		<span>Renshaw y Verrall, 1998</span>
+	</div>
+	<div class="dg-math-render" set:html={eqNowcast} />
+	<p class="dg-math-note">
+		<span set:html={inNtd} />
+		son los casos de la semana t notificados con d semanas de retraso,
+		<span set:html={inAlpha} />
+		es el nivel semanal,
+		<span set:html={inBeta} />
+		es el patrón de retraso y
+		<span set:html={inPhi} />
+		mide la sobredispersión. Las celdas ya observadas mantienen su valor
+		observado.
+	</p>
+</div>
+
+<figure class="dg-figure atl-crop">
+	<div class="dg-figure-head">
+		<div>
+			<p class="dg-figure-title">
+				Confirmados y probables en
+				<span id="c4-region-name">Perú (Nacional)</span>
+			</p>
+			<p class="dg-figure-sub">
+				Mueve el control o elige un escenario para ver el faltante ilustrativo
+				por retraso en SE 47 y SE 48 (con 100% ves solo lo observado; con 82% SE
+				47 iguala a SE 46).
+			</p>
+		</div>
+	</div>
+	<div class="dg-controls">
+		<button type="button" class="dg-chip" data-lag-preset="100">
+			Solo observado (100%)
+		</button>
+		<button type="button" class="dg-chip" data-lag-preset="80">
+			SE 47 al 80%
+		</button>
+		<button type="button" class="dg-chip active" data-lag-preset="75">
+			SE 47 al 75%
+		</button>
+		<button type="button" class="dg-chip" data-lag-preset="60">
+			SE 47 al 60%
+		</button>
+	</div>
+	<div class="dg-slider-row">
+		<input
+			id="lag-slider"
+			type="range"
+			min="45"
+			max="100"
+			step="5"
+			value="75"
+			aria-label="Completitud supuesta de la semana 47"
+		>
+		<div id="lag-readout" class="dg-slider-readout">75% completo</div>
+	</div>
+	<div class="dg-chart-wrap">
+		<svg
+			id="svg-tail"
+			class="dg-svg"
+			viewBox="0 0 740 290"
+			role="img"
+			aria-label="Casos confirmados y probables de la semana 39 a la 48"
+		></svg>
+	</div>
+	<figcaption class="dg-figcaption">
+		Casos confirmados y probables por semana de inicio de síntomas, de la semana
+		39 a la 48. Cuando bajas el control por debajo de 100%, la barra con trama
+		muestra los casos faltantes que corresponderían a esa completitud en la
+		semana 47, suponiendo para la semana 48 la quinta parte de ese valor (con
+		mínimo de 8%). Es solo ilustrativo y no es una predicción publicada.
+	</figcaption>
+</figure>
+
+<h2 class="dg-h2">La letalidad nacional esconde diferencias entre regiones</h2>
+<p>
+	Al 3 de diciembre de 2026, el promedio nacional de letalidad en la Sala Diaria
+	es 0,15% (204 fallecidos en 140.594 casos). Lambayeque concentra 66 de esos
+	204 fallecidos, con una letalidad de 0,27% en 24.145 casos. La Libertad suma
+	33 fallecidos en 28.742 casos (0,11%) y Piura registra 20 en 23.133 casos
+	(0,09%).
+</p>
+<p>
+	La letalidad acumulada suele moverse mientras los casos suben. Las defunciones
+	ocurren días después del inicio de síntomas y su clasificación epidemiológica
+	tarda más que la notificación inicial. En este corte, 40 de los 204 fallecidos
+	permanecen en investigación y 44.562 casos siguen como probables.
+</p>
+
+<figure class="dg-figure atl-crop">
+	<div class="dg-figure-head">
+		<div>
+			<p class="dg-figure-title">
+				Casos acumulados y letalidad por departamento en 2026
+			</p>
+			<p class="dg-figure-sub">
+				Departamentos con 500 casos o más al 3 de diciembre de 2026. Los
+				círculos en color de anomalía tienen una letalidad de 0,22% o más.
+			</p>
+		</div>
+	</div>
+	<div class="dg-chart-wrap">
+		<svg
+			id="svg-asym"
+			class="dg-svg"
+			viewBox="0 0 740 285"
+			role="img"
+			aria-label="Dispersión de casos acumulados y letalidad por departamento"
+		></svg>
+		<div id="tip-asym" class="dg-tooltip"></div>
+	</div>
+	<figcaption class="dg-figcaption">
+		Usa la misma partición de 24 departamentos y el Callao que el mapa superior,
+		filtrando a 500 casos o más. El área de cada círculo refleja el número de
+		fallecidos y la línea punteada marca el promedio nacional de 0,15%.
+	</figcaption>
+</figure>
