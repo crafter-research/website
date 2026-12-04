@@ -132,7 +132,7 @@ html:has(.dm-fullscreen) {
 	left: 0.85rem;
 	bottom: 0.85rem;
 	z-index: 6;
-	width: min(26rem, calc(100% - 1.7rem));
+	width: min(19.5rem, calc(100% - 1.7rem));
 	border: 1px solid var(--dg-hair-2);
 	background: color-mix(in oklab, var(--dg-paper) 92%, transparent);
 	backdrop-filter: blur(10px);

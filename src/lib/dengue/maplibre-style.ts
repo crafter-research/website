@@ -486,26 +486,22 @@ export function renderMapChrome(opts: {
 			const bubbleLeg = h3Enabled
 				? `
 					<div class="db-bubble-leg">
-						<div class="dg-legend-unit">Burbujas sectoriales H3 (~0,74 km²) · bandas 30 d (29 oct - 28 nov, excluye hospitales y celdas &lt;5)</div>
+						<div class="dg-legend-unit">Focos recientes (últimos 30 días)</div>
 						<div class="db-bubble-swatches">
-							<span><i class="db-b b1"></i>5-9</span>
-							<span><i class="db-b b2"></i>10-19</span>
-							<span><i class="db-b b3"></i>20-49</span>
-							<span><i class="db-b b4"></i>50-99</span>
-							<span><i class="db-b b5"></i>100+</span>
-							<span class="db-b-note">Sin burbuja = &lt;5 o sin georref.</span>
+							<span><i class="db-b b1"></i>5+</span>
+							<span><i class="db-b b3"></i>20+</span>
+							<span><i class="db-b b5"></i>50+ casos</span>
 						</div>
 					</div>
 				`
 				: "";
 			legendEl.innerHTML = `
-				<div class="dg-legend-unit">Fondo distrital · incidencia acumulada 2026 / 100 mil hab. (573 distritos INEI)</div>
+				<div class="dg-legend-unit">Nivel del distrito · casos / 100 mil hab.</div>
 				<div class="dg-legend db-sem-legend">
 					<i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i>
-					<span class="dg-legend-nd"><i class="rnd"></i>0</span>
 				</div>
-				<div class="dg-legend-ticks">
-					<span>Baja (&lt;50)</span><span>Mod. (50)</span><span>Alta (200)</span><span>Alta+ (450)</span><span>Muy alta (900+)</span><span>s/d</span>
+				<div class="db-legend-ends">
+					<span>Bajo</span><span>Moderado</span><span>Muy alto</span>
 				</div>
 				${bubbleLeg}
 			`;
@@ -515,9 +511,10 @@ export function renderMapChrome(opts: {
 				<div class="dg-legend-unit">${cfg.unit}</div>
 				<div class="dg-legend db-sem-legend">
 					<i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i>
-					<span class="dg-legend-nd"><i class="rnd"></i>s/d</span>
 				</div>
-				<div class="dg-legend-ticks">${cfg.ticks.map((t) => `<span>${t}</span>`).join("")}<span>0</span></div>
+				<div class="db-legend-ends">
+					<span>${cfg.ticks[0]}</span><span>${cfg.ticks[2]}</span><span>${cfg.ticks[4]}</span>
+				</div>
 			`;
 		}
 	}
