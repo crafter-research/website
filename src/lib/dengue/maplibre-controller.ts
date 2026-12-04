@@ -18,11 +18,14 @@ import {
 	type DeptProps,
 	type DistProps,
 	distFillExpr,
+	districtTierLabel,
 	fillExprForMetric,
 	type GeoCollection,
 	getRamp,
 	type H3Props,
-	h3FillExpr,
+	h3BubbleColorExpr,
+	h3BubbleRadiusExpr,
+	h3CountBand,
 	isLightTheme,
 	LIMA_METRO_BOUNDS,
 	type NearbyDistrict,
@@ -166,13 +169,68 @@ export function createDashboardMap(
 		return distsData;
 	};
 
+	const toH3Points = (fc: GeoCollection<H3Props>): MapGeoData =>
+		({
+			type: "FeatureCollection",
+			features: fc.features.map((f) => ({
+				type: "Feature",
+				id: f.id,
+				properties: f.properties,
+				geometry: { type: "Point", coordinates: f.properties.center },
+			})),
+		}) as unknown as MapGeoData;
+
+	const ringArea = (ring: number[][]) => {
+		let sum = 0;
+		for (let i = 0; i < ring.length - 1; i++) {
+			sum += (ring[i + 1][0] - ring[i][0]) * (ring[i + 1][1] + ring[i][1]);
+		}
+		return sum;
+	};
+
+	const buildFocusMask = (
+		feat: GeoCollection<DistProps>["features"][number] | null,
+	): MapGeoData => {
+		if (!feat) return { type: "FeatureCollection", features: [] };
+		const outer: number[][] = [
+			[-85, -22],
+			[-65, -22],
+			[-65, 4],
+			[-85, 4],
+			[-85, -22],
+		];
+		const outerSign = Math.sign(ringArea(outer)) || 1;
+		const holes: number[][][] = [];
+		const polys =
+			feat.geometry.type === "Polygon"
+				? [feat.geometry.coordinates]
+				: feat.geometry.coordinates;
+		for (const poly of polys) {
+			if (!poly.length) continue;
+			const r = poly[0];
+			const oriented =
+				Math.sign(ringArea(r)) === outerSign ? [...r].reverse() : r;
+			holes.push(oriented);
+		}
+		return {
+			type: "FeatureCollection",
+			features: [
+				{
+					type: "Feature",
+					properties: {},
+					geometry: { type: "Polygon", coordinates: [outer, ...holes] },
+				},
+			],
+		} as unknown as MapGeoData;
+	};
+
 	const ensureH3Loaded = async () => {
 		if (!h3Data) {
 			h3Data = await fetchCachedJson<GeoCollection<H3Props>>(H3_URL);
 		}
 		if (map && mapReady && !h3Attached && h3Data) {
 			const src = map.getSource("h3-src") as GeoJSONSource | undefined;
-			src?.setData(h3Data as unknown as MapGeoData);
+			src?.setData(toH3Points(h3Data));
 			h3Attached = true;
 		}
 		return h3Data;
@@ -316,8 +374,18 @@ export function createDashboardMap(
 		if (map.getLayer("radius-line")) {
 			map.setPaintProperty("radius-line", "line-color", r.ink);
 		}
-		if (map.getLayer("radius-fill")) {
-			map.setPaintProperty("radius-fill", "fill-color", r.ink);
+		if (map.getLayer("dists-selected-casing")) {
+			map.setLayoutProperty(
+				"dists-selected-casing",
+				"visibility",
+				isDist ? "visible" : "none",
+			);
+			map.setFilter("dists-selected-casing", [
+				"==",
+				["get", "id"],
+				selectedDist?.id ?? "",
+			]);
+			map.setPaintProperty("dists-selected-casing", "line-color", r.base);
 		}
 		if (map.getLayer("dists-fill")) {
 			map.setLayoutProperty(
@@ -330,27 +398,41 @@ export function createDashboardMap(
 				"dists-fill",
 				"fill-opacity",
 				h3Enabled
-					? ["interpolate", ["linear"], ["zoom"], 8.5, 0.5, 11, 0.26]
-					: 0.5,
+					? ["interpolate", ["linear"], ["zoom"], 8.6, 0.54, 10.6, 0.24]
+					: 0.56,
 			);
 		}
-		if (map.getLayer("h3-fill")) {
+		if (map.getLayer("focus-mask")) {
+			const showMask = isDist && selectedDist !== null;
+			map.setLayoutProperty(
+				"focus-mask",
+				"visibility",
+				showMask ? "visible" : "none",
+			);
+			map.setPaintProperty("focus-mask", "fill-color", r.base);
+		}
+		if (map.getLayer("h3-halo")) {
 			const showH3 = isDist && h3Enabled;
 			map.setLayoutProperty(
-				"h3-fill",
+				"h3-halo",
 				"visibility",
 				showH3 ? "visible" : "none",
 			);
-			map.setPaintProperty("h3-fill", "fill-color", h3FillExpr(light));
+			map.setPaintProperty("h3-halo", "circle-color", r.anom);
 		}
-		if (map.getLayer("h3-line")) {
+		if (map.getLayer("h3-bubbles")) {
 			const showH3 = isDist && h3Enabled;
 			map.setLayoutProperty(
-				"h3-line",
+				"h3-bubbles",
 				"visibility",
 				showH3 ? "visible" : "none",
 			);
-			map.setPaintProperty("h3-line", "line-color", r.base);
+			map.setPaintProperty(
+				"h3-bubbles",
+				"circle-color",
+				h3BubbleColorExpr(light),
+			);
+			map.setPaintProperty("h3-bubbles", "circle-stroke-color", r.base);
 		}
 		if (map.getLayer("dists-line")) {
 			map.setLayoutProperty(
@@ -378,6 +460,18 @@ export function createDashboardMap(
 		}
 	};
 
+	const updateFocusMask = () => {
+		if (!map || !mapReady) return;
+		const src = map.getSource("focus-mask-src") as GeoJSONSource | undefined;
+		if (!src) return;
+		const feat = selectedDist
+			? (distsData?.features.find(
+					(f) => f.properties.id === selectedDist?.id,
+				) ?? null)
+			: null;
+		src.setData(buildFocusMask(feat));
+	};
+
 	const updateRadiusOverlay = (fitCamera = false) => {
 		if (!radiusCenter || !distsData) {
 			nearbyDists = [];
@@ -391,7 +485,11 @@ export function createDashboardMap(
 		const { geojson, bbox } = circlePolygonGeoJson(lng, lat, radiusKm);
 		if (map && mapReady) {
 			const rSrc = map.getSource("radius-src") as GeoJSONSource | undefined;
-			rSrc?.setData(geojson as unknown as MapGeoData);
+			rSrc?.setData(
+				pinLabel
+					? (geojson as unknown as MapGeoData)
+					: { type: "FeatureCollection", features: [] },
+			);
 			if (fitCamera) {
 				map.fitBounds(bbox, { padding: 42, maxZoom: 13.4, duration: 580 });
 			}
@@ -492,13 +590,14 @@ export function createDashboardMap(
 			});
 		} else {
 			radiusCenter = p.center;
-			setUserPin(p.center[0], p.center[1]);
+			setUserPin(null, null);
 			saveLastLocation({
 				type: "district",
 				slug: distSlug(p),
 				radiusKm,
 			});
 		}
+		updateFocusMask();
 		updateRadiusOverlay(true);
 		if (h3Enabled && !h3Attached) {
 			void ensureH3Loaded().then(() => updateLayerStyles());
@@ -590,12 +689,15 @@ export function createDashboardMap(
 		if (distsData) distsAttached = true;
 		map.addSource("h3-src", {
 			type: "geojson",
-			data: (h3Data ?? {
-				type: "FeatureCollection",
-				features: [],
-			}) as unknown as MapGeoData,
+			data: h3Data
+				? toH3Points(h3Data)
+				: { type: "FeatureCollection", features: [] },
 		});
 		if (h3Data) h3Attached = true;
+		map.addSource("focus-mask-src", {
+			type: "geojson",
+			data: { type: "FeatureCollection", features: [] },
+		});
 		map.addSource("hover-src", {
 			type: "geojson",
 			data: { type: "FeatureCollection", features: [] },
@@ -634,46 +736,18 @@ export function createDashboardMap(
 			type: "line",
 			source: "dists",
 			layout: { visibility: "none" },
-			paint: { "line-color": r.base, "line-width": 0.85, "line-opacity": 0.85 },
+			paint: {
+				"line-color": r.hair,
+				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.4, 11, 0.85],
+				"line-opacity": 0.9,
+			},
 		});
 		map.addLayer({
-			id: "h3-fill",
+			id: "focus-mask",
 			type: "fill",
-			source: "h3-src",
+			source: "focus-mask-src",
 			layout: { visibility: "none" },
-			paint: {
-				"fill-color": h3FillExpr(currentLight),
-				"fill-opacity": [
-					"interpolate",
-					["linear"],
-					["zoom"],
-					8.6,
-					0,
-					10.2,
-					0.72,
-					12.5,
-					0.82,
-				],
-			},
-		});
-		map.addLayer({
-			id: "h3-line",
-			type: "line",
-			source: "h3-src",
-			layout: { visibility: "none" },
-			paint: {
-				"line-color": r.base,
-				"line-width": 1.1,
-				"line-opacity": [
-					"interpolate",
-					["linear"],
-					["zoom"],
-					8.8,
-					0,
-					10.4,
-					0.75,
-				],
-			},
+			paint: { "fill-color": r.base, "fill-opacity": 0.44 },
 		});
 		map.addLayer({
 			id: "depts-line",
@@ -689,38 +763,105 @@ export function createDashboardMap(
 			paint: { "line-color": r.ink, "line-width": 2 },
 		});
 		map.addLayer({
+			id: "dists-selected-casing",
+			type: "line",
+			source: "dists",
+			layout: { visibility: "none" },
+			filter: ["==", ["get", "id"], ""],
+			paint: {
+				"line-color": r.base,
+				"line-width": 4.4,
+				"line-opacity": 0.65,
+			},
+		});
+		map.addLayer({
 			id: "dists-selected",
 			type: "line",
 			source: "dists",
 			layout: { visibility: "none" },
 			filter: ["==", ["get", "id"], ""],
-			paint: { "line-color": r.ink, "line-width": 2.2 },
+			paint: { "line-color": r.ink, "line-width": 1.65 },
 		});
 		map.addLayer({
 			id: "hover-line",
 			type: "line",
 			source: "hover-src",
-			paint: { "line-color": r.ink, "line-width": 1.8 },
+			paint: { "line-color": r.ink, "line-width": 1.6 },
+		});
+		map.addLayer({
+			id: "h3-halo",
+			type: "circle",
+			source: "h3-src",
+			layout: { visibility: "none" },
+			filter: [">=", ["get", "count"], 50],
+			paint: {
+				"circle-color": r.anom,
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					9,
+					12,
+					12,
+					26,
+					14,
+					36,
+				],
+				"circle-blur": 0.85,
+				"circle-opacity": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					8.6,
+					0,
+					10.2,
+					0.32,
+				],
+			},
+		});
+		map.addLayer({
+			id: "h3-bubbles",
+			type: "circle",
+			source: "h3-src",
+			layout: { visibility: "none" },
+			paint: {
+				"circle-color": h3BubbleColorExpr(currentLight),
+				"circle-radius": h3BubbleRadiusExpr(),
+				"circle-stroke-color": r.base,
+				"circle-stroke-width": 1.2,
+				"circle-opacity": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					8.6,
+					0,
+					10.2,
+					0.86,
+				],
+				"circle-stroke-opacity": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					8.6,
+					0,
+					10.2,
+					0.9,
+				],
+			},
 		});
 		map.addLayer({
 			id: "ref-dark",
 			type: "raster",
 			source: "esri-dark-ref",
 			layout: { visibility: currentLight ? "none" : "visible" },
-			paint: { "raster-opacity": 0.9 },
+			paint: { "raster-opacity": 0.84 },
 		});
 		map.addLayer({
 			id: "ref-light",
 			type: "raster",
 			source: "esri-light-ref",
 			layout: { visibility: currentLight ? "visible" : "none" },
-			paint: { "raster-opacity": 0.9 },
-		});
-		map.addLayer({
-			id: "radius-fill",
-			type: "fill",
-			source: "radius-src",
-			paint: { "fill-color": r.ink, "fill-opacity": 0.06 },
+			paint: { "raster-opacity": 0.84 },
 		});
 		map.addLayer({
 			id: "radius-line",
@@ -728,9 +869,9 @@ export function createDashboardMap(
 			source: "radius-src",
 			paint: {
 				"line-color": r.ink,
-				"line-width": 1.6,
-				"line-dasharray": [4, 3],
-				"line-opacity": 0.9,
+				"line-width": 1.15,
+				"line-dasharray": [2, 2.5],
+				"line-opacity": 0.58,
 			},
 		});
 		map.addLayer({
@@ -738,16 +879,17 @@ export function createDashboardMap(
 			type: "circle",
 			source: "user-pin-src",
 			paint: {
-				"circle-radius": 6.5,
+				"circle-radius": 5.5,
 				"circle-color": r.anom,
 				"circle-stroke-color": r.base,
-				"circle-stroke-width": 2.2,
+				"circle-stroke-width": 2,
 			},
 		});
 
 		mapReady = true;
+		updateFocusMask();
 		if (radiusCenter) {
-			setUserPin(radiusCenter[0], radiusCenter[1]);
+			if (pinLabel) setUserPin(radiusCenter[0], radiusCenter[1]);
 			updateRadiusOverlay(false);
 			const { bbox } = circlePolygonGeoJson(
 				radiusCenter[0],
@@ -860,30 +1002,28 @@ export function createDashboardMap(
 
 		const showH3Tip = (p: H3Props, pt: { x: number; y: number }) => {
 			if (!tip) return;
+			const band = h3CountBand(p.count);
 			tip.innerHTML =
-				`<strong>Sector H3 (~460 m) · ${p.dept}</strong>` +
-				`<div><span class="sw anom"></span>${p.count} casos georref. (29 oct - 28 nov) · ${p.tier}</div>` +
+				`<strong>Sector H3 (~0,74 km²) · ${p.dept}</strong>` +
+				`<div><span class="sw anom"></span>${band} casos georref. (29 oct - 28 nov)</div>` +
 				`<div><span class="sw prov"></span>Cobertura georref. ${p.dept}: ${fmt1(p.pctGeo)}%</div>` +
-				`<div><span class="sw ctx"></span>Sin hospitales (IPRESS) · Celdas &lt;5 ocultas</div>`;
+				`<div><span class="sw ctx"></span>Excluye hospitales (IPRESS) · Celdas &lt;5 ocultas</div>`;
 			tip.style.opacity = "1";
 			placeTip(pt);
 		};
-		map.on("mousemove", "h3-fill", (e) => {
+		map.on("mousemove", "h3-bubbles", (e) => {
 			if (map.getZoom() < 9.0) return;
 			const f = e.features?.[0];
 			if (!f) return;
 			map.getCanvas().style.cursor = "pointer";
 			const p = f.properties as unknown as H3Props;
-			const srcFeat = h3Data?.features.find((x) => x.properties.h3 === p.h3);
-			setHover(srcFeat ?? null);
 			showH3Tip(p, e.point);
 		});
-		map.on("mouseleave", "h3-fill", () => {
+		map.on("mouseleave", "h3-bubbles", () => {
 			map.getCanvas().style.cursor = "";
-			setHover(null);
 			if (tip) tip.style.opacity = "0";
 		});
-		map.on("click", "h3-fill", (e) => {
+		map.on("click", "h3-bubbles", (e) => {
 			if (map.getZoom() < 9.0) return;
 			const f = e.features?.[0];
 			if (!f) return;
@@ -895,7 +1035,8 @@ export function createDashboardMap(
 			if (
 				h3Enabled &&
 				map.getZoom() >= 9.0 &&
-				map.queryRenderedFeatures(e.point, { layers: ["h3-fill"] }).length > 0
+				map.queryRenderedFeatures(e.point, { layers: ["h3-bubbles"] }).length >
+					0
 			) {
 				return;
 			}
@@ -905,10 +1046,11 @@ export function createDashboardMap(
 			const p = f.properties as unknown as DistProps;
 			const srcFeat = distsData?.features.find((x) => x.properties.id === p.id);
 			setHover(srcFeat ?? null);
+			const tLbl = districtTierLabel(p.inc100k);
 			tip.innerHTML =
-				`<strong>${p.name} · ${p.prov || p.deptLabel}</strong>` +
-				`<div><span class="sw sig"></span>Inc.: ${fmt1(p.inc100k)}/100k · Actividad ${p.tier}</div>` +
-				`<div><span class="sw ctx"></span>Casos: ${p.casesLabel} · Clic para guía familiar</div>`;
+				`<strong>${p.name.replace(/\s*\*+$/, "")} · ${p.prov || p.deptLabel}</strong>` +
+				`<div><span class="sw sig"></span>Inc.: ${fmt1(p.inc100k)}/100k · Actividad ${tLbl}</div>` +
+				`<div><span class="sw ctx"></span>Casos 2026: ${p.casesLabel} · Clic para enfoque</div>`;
 			tip.style.opacity = "1";
 			placeTip(e.point);
 		});
@@ -918,6 +1060,14 @@ export function createDashboardMap(
 			if (tip) tip.style.opacity = "0";
 		});
 		map.on("click", "dists-fill", (e) => {
+			if (
+				h3Enabled &&
+				map.getZoom() >= 9.0 &&
+				map.queryRenderedFeatures(e.point, { layers: ["h3-bubbles"] }).length >
+					0
+			) {
+				return;
+			}
 			const f = e.features?.[0];
 			if (!f) return;
 			const id = (f.properties as unknown as DistProps).id;
@@ -925,10 +1075,11 @@ export function createDashboardMap(
 			if (full) {
 				const p = full.properties;
 				if (tip) {
+					const tLbl = districtTierLabel(p.inc100k);
 					tip.innerHTML =
-						`<strong>${p.name} · ${p.prov || p.deptLabel}</strong>` +
-						`<div><span class="sw sig"></span>Inc.: ${fmt1(p.inc100k)}/100k · Actividad ${p.tier}</div>` +
-						`<div><span class="sw ctx"></span>Casos 2026: ${p.casesLabel} · Radio ${radiusKm} km activo</div>`;
+						`<strong>${p.name.replace(/\s*\*+$/, "")} · ${p.prov || p.deptLabel}</strong>` +
+						`<div><span class="sw sig"></span>Inc.: ${fmt1(p.inc100k)}/100k · Actividad ${tLbl}</div>` +
+						`<div><span class="sw ctx"></span>Casos 2026: ${p.casesLabel} · Entorno ${radiusKm} km</div>`;
 					tip.style.opacity = "1";
 					placeTip(e.point);
 				}
@@ -1093,6 +1244,7 @@ export function createDashboardMap(
 			pinLabel = null;
 			radiusCenter = null;
 			setUserPin(null, null);
+			updateFocusMask();
 			updateRadiusOverlay(false);
 			if (preset === "peru") {
 				focusScope = "peru";
@@ -1168,6 +1320,7 @@ export function createDashboardMap(
 			pinLabel = null;
 			radiusCenter = null;
 			setUserPin(null, null);
+			updateFocusMask();
 			updateRadiusOverlay(false);
 			saveLastLocation(null);
 			focusScope = "peru";

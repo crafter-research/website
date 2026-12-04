@@ -77,6 +77,10 @@ export function mountDengueDashboard(data: DengueSnapshot) {
 				document.querySelectorAll("[data-db-zoom]").forEach((b) => {
 					b.classList.toggle("active", b === btn);
 				});
+				if (z === "foco_trujillo") {
+					void mapCtrl.selectDistrictBySlug("trujillo-la-libertad");
+					return;
+				}
 				void mapCtrl.zoomPreset(z);
 			});
 		});

@@ -545,6 +545,75 @@ body:has(.db-shell) .edge-patterns {
 	letter-spacing: 0.08em;
 	color: var(--dg-mute);
 }
+.db-bubble-leg {
+	margin-top: 0.55rem;
+	padding-top: 0.5rem;
+	border-top: 1px dashed var(--dg-hair);
+}
+.db-bubble-swatches {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.45rem 0.75rem;
+	margin-top: 0.35rem;
+	font-family: var(--font-mono);
+	font-size: 0.68rem;
+	color: var(--dg-ink-2);
+}
+.db-bubble-swatches span {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+}
+.db-b {
+	display: inline-block;
+	border-radius: 999px;
+	border: 1px solid var(--dg-paper);
+}
+.db-b.b1 {
+	width: 7px;
+	height: 7px;
+	background: #7c3426;
+}
+.db-b.b2 {
+	width: 9px;
+	height: 9px;
+	background: #a83d2b;
+}
+.db-b.b3 {
+	width: 11px;
+	height: 11px;
+	background: #d45138;
+}
+.db-b.b4 {
+	width: 14px;
+	height: 14px;
+	background: #e64a33;
+}
+.db-b.b5 {
+	width: 17px;
+	height: 17px;
+	background: #f08a6b;
+}
+[data-theme="light"] .db-b.b1 {
+	background: #e3aba0;
+}
+[data-theme="light"] .db-b.b2 {
+	background: #d47d6b;
+}
+[data-theme="light"] .db-b.b3 {
+	background: #c4543f;
+}
+[data-theme="light"] .db-b.b4 {
+	background: #bc3822;
+}
+[data-theme="light"] .db-b.b5 {
+	background: #7e2214;
+}
+.db-b-note {
+	margin-left: auto;
+	color: var(--dg-mute);
+}
 .db-geo-status {
 	margin-top: 0.3rem;
 	font: 500 0.66rem / 1.4 var(--font-mono);

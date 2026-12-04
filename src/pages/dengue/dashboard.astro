@@ -122,9 +122,9 @@ const description =
 							type="button"
 							id="db-h3-toggle"
 							class="dg-chip active"
-							title="Muestra hexágonos H3 (~460 m) al hacer zoom (>=5 casos en 30 d, sin domicilios ni hospitales)"
+							title="Muestra burbujas proporcionales H3 (~0,74 km²) al hacer zoom (bandas 30 d, sin hospitales ni celdas <5)"
 						>
-							Hexágonos H3 (666)
+							Burbujas H3 (666)
 						</button>
 					</div>
 				</div>
@@ -159,14 +159,18 @@ const description =
 							<button type="button" class="dg-chip active" data-db-zoom="peru">
 								Perú
 							</button>
+							<button
+								type="button"
+								class="dg-chip"
+								data-db-zoom="foco_trujillo"
+							>
+								Foco #1: Trujillo
+							</button>
 							<button type="button" class="dg-chip" data-db-zoom="lima_metro">
-								Zoom Lima Metro
+								Lima Metro
 							</button>
 							<button type="button" class="dg-chip" data-db-zoom="piura">
 								Piura
-							</button>
-							<button type="button" class="dg-chip" data-db-zoom="la_libertad">
-								La Libertad
 							</button>
 							<button type="button" class="dg-chip" data-db-zoom="lambayeque">
 								Lambayeque
@@ -254,17 +258,20 @@ const description =
 					</aside>
 				</div>
 				<div class="db-plate-foot">
-					<strong>Capas y privacidad (Ley 29733):</strong>
+					<strong>Capas y precaución de privacidad:</strong>
 					los 573 distritos INEI usan el corte diario del CDC (03 dic, celdas
 					1-4 como <code>&lt;5</code>). Al acercar el zoom (<code
-						>z&gt;=9.5</code
+						>z&gt;=9</code
 					>) se activan
-					<strong>666 hexágonos Uber H3 (~460 m)</strong>
-					agregados en memoria desde casos georreferenciados de los últimos 30
-					días (29 oct - 28 nov SE 47, excluyendo puntos hospitalarios
-					Referencial³ y ocultando toda celda <code>&lt;5</code>). Sin
-					domicilios crudos; cada hexágono indica el % georreferenciado de su
-					departamento (25% en Lima, 56% en La Libertad, 31% en Lambayeque).
+					<strong>666 burbujas sectoriales H3 (~0,74 km²)</strong>
+					en bandas de 30 días (29 oct - 28 nov SE 47, excluyendo puntos
+					hospitalarios Referencial³ y ocultando celdas <code>&lt;5</code> por
+					precaución). Esta capa exploratoria no representa el 100% de casos (en
+					Lima cubre 10,9% de casos de 30 d, en La Libertad 37,6% y en Callao
+					0%): una zona sin burbuja no significa ausencia de dengue. El ledger
+					prospectivo
+					<code>X2</code>
+					se evalúa exclusivamente sobre la Sala Diaria.
 				</div>
 			</div>
 		</section>

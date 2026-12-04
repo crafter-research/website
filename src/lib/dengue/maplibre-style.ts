@@ -205,17 +205,22 @@ export function fillExprForMetric(
 export function distFillExpr(light: boolean): ExpressionSpecification {
 	const r = getRamp(light);
 	return [
-		"step",
-		["get", "inc100k"],
-		r.c1,
-		50,
-		r.c2,
-		200,
-		r.c3,
-		450,
-		r.c4,
-		900,
-		r.c5,
+		"case",
+		["<=", ["get", "inc100k"], 0],
+		r.nd,
+		[
+			"step",
+			["get", "inc100k"],
+			r.c1,
+			50,
+			r.c2,
+			200,
+			r.c3,
+			450,
+			r.c4,
+			900,
+			r.c5,
+		],
 	];
 }
 
@@ -229,9 +234,63 @@ export interface H3Props {
 	center: [number, number];
 }
 
-export function h3FillExpr(light: boolean): ExpressionSpecification {
-	const r = getRamp(light);
-	return ["step", ["get", "count"], r.c2, 10, r.c3, 20, r.c4, 50, r.c5];
+export function h3BubbleColorExpr(light: boolean): ExpressionSpecification {
+	return light
+		? [
+				"step",
+				["get", "count"],
+				"#e3aba0",
+				10,
+				"#d47d6b",
+				20,
+				"#c4543f",
+				50,
+				"#bc3822",
+				100,
+				"#7e2214",
+			]
+		: [
+				"step",
+				["get", "count"],
+				"#7c3426",
+				10,
+				"#a83d2b",
+				20,
+				"#d45138",
+				50,
+				"#e64a33",
+				100,
+				"#f08a6b",
+			];
+}
+
+export function h3BubbleRadiusExpr(): ExpressionSpecification {
+	return [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		8.8,
+		["step", ["get", "count"], 2.5, 10, 3.8, 20, 5.2, 50, 7.2, 100, 9.5],
+		11.5,
+		["step", ["get", "count"], 5.2, 10, 7.8, 20, 11, 50, 15, 100, 19.5],
+		14,
+		["step", ["get", "count"], 7.5, 10, 11.5, 20, 16, 50, 21.5, 100, 27],
+	];
+}
+
+export function h3CountBand(count: number): string {
+	if (count >= 100) return "100+";
+	if (count >= 50) return "50-99";
+	if (count >= 20) return "20-49";
+	if (count >= 10) return "10-19";
+	return "5-9";
+}
+
+export function districtTierLabel(inc100k: number): string {
+	if (inc100k >= 900) return "Muy alta";
+	if (inc100k >= 200) return "Alta";
+	if (inc100k >= 50) return "Moderada";
+	return "Baja";
 }
 
 export interface NearbyDistrict {
@@ -319,18 +378,18 @@ export function renderMapChrome(opts: {
 		} else if (selectedDist) {
 			const parent = data.mapDepts.find((m) => m.key === selectedDist.dept);
 			const accTxt = parent?.accel4w != null ? `${fmt2(parent.accel4w)}x` : "-";
-			const hotTier =
-				selectedDist.tier === "Muy alta" || selectedDist.tier === "Alta";
+			const tierLabel = districtTierLabel(selectedDist.inc100k);
+			const hotTier = tierLabel === "Muy alta" || tierLabel === "Alta";
 			const prefix = pinLabel ? `${pinLabel} · ` : "";
 			distCardEl.innerHTML = `
 				<div class="db-dist-card">
 					<div class="db-dist-card-head">
 						<div>
 							<span class="db-kicker-mini">${prefix}${selectedDist.deptLabel} · Prov. ${selectedDist.prov || "-"}</span>
-							<strong>${selectedDist.name}</strong>
+							<strong>${selectedDist.name.replace(/\s*\*+$/, "")}</strong>
 						</div>
 						<div class="db-dist-head-right">
-							<span class="db-tier${hotTier ? " is-hot" : ""}">Actividad ${selectedDist.tier}</span>
+							<span class="db-tier${hotTier ? " is-hot" : ""}">Actividad ${tierLabel}</span>
 							<button type="button" class="dg-chip" id="db-copy-dist-link">Copiar enlace</button>
 						</div>
 					</div>
@@ -421,18 +480,31 @@ export function renderMapChrome(opts: {
 
 	if (legendEl) {
 		if (level === "districts") {
-			const h3Hint = h3Enabled
-				? " · Al acercar (z>=9.5) aparecen 666 hexágonos H3 (~460 m, >=5 casos últimos 30 d)"
+			const bubbleLeg = h3Enabled
+				? `
+					<div class="db-bubble-leg">
+						<div class="dg-legend-unit">Burbujas sectoriales H3 (~0,74 km²) · bandas 30 d (29 oct - 28 nov, excluye hospitales y celdas &lt;5)</div>
+						<div class="db-bubble-swatches">
+							<span><i class="db-b b1"></i>5-9</span>
+							<span><i class="db-b b2"></i>10-19</span>
+							<span><i class="db-b b3"></i>20-49</span>
+							<span><i class="db-b b4"></i>50-99</span>
+							<span><i class="db-b b5"></i>100+</span>
+							<span class="db-b-note">Sin burbuja = &lt;5 o sin georref.</span>
+						</div>
+					</div>
+				`
 				: "";
 			legendEl.innerHTML = `
-				<div class="dg-legend-unit">Semáforo distrital / 100 mil hab. (573 INEI)${h3Hint}</div>
+				<div class="dg-legend-unit">Fondo distrital · incidencia acumulada 2026 / 100 mil hab. (573 distritos INEI)</div>
 				<div class="dg-legend db-sem-legend">
 					<i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i>
-					<span class="dg-legend-nd"><i class="rnd"></i>s/d</span>
+					<span class="dg-legend-nd"><i class="rnd"></i>0</span>
 				</div>
 				<div class="dg-legend-ticks">
-					<span>Baja (&lt;50)</span><span>Mod. (50)</span><span>Alta (200)</span><span>Alta+ (450)</span><span>Muy alta (900+)</span><span>0</span>
+					<span>Baja (&lt;50)</span><span>Mod. (50)</span><span>Alta (200)</span><span>Alta+ (450)</span><span>Muy alta (900+)</span><span>s/d</span>
 				</div>
+				${bubbleLeg}
 			`;
 		} else {
 			const cfg = DASH_LEGEND[metric];
