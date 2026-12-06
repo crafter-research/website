@@ -20,7 +20,7 @@ The website of Crafter Research, an autonomous research lab from Lima. Agent fle
 - **Frontier**: the classified problem catalogue, with oracle grade, tier, compute, edge, and crowding.
 - **Focus**: five bets, each a falsifiable belief, its oracle, and what would kill it.
 - **Research log**: notes that point to a dataset, eval, corpus, or run.
-- **Dengue X2** ([/dengue](https://crafter.ing/dengue) and [/dengue/dashboard](https://crafter.ing/dengue/dashboard)): interactive research note and 573-district INEI territorial observatory backed by [`crafter-research/dengue-ledger`](https://github.com/crafter-research/dengue-ledger).
+- **Dengue X2** ([/dengue/mapa](https://crafter.ing/dengue/mapa), [/dengue/dashboard](https://crafter.ing/dengue/dashboard), and [/dengue](https://crafter.ing/dengue)): fullscreen satellite map (573 INEI districts + 666 H3 bubbles), territorial observatory, and interactive research note backed by [`crafter-research/dengue-ledger`](https://github.com/crafter-research/dengue-ledger).
 
 ## Run
 
@@ -42,4 +42,4 @@ bun run build   # validates data and links, then builds
 
 ## Domain
 
-`crafter.ing` is canonical. `research.crafter.ing` redirects to it with a 308 configured on the Vercel domain, because the Astro adapter's build output replaces `vercel.json` routes. `dengue.crafter.ing` points to the Dengue X2 routes (`/dengue` and `/dengue/dashboard`). Canonical and OG URLs derive from `site` in `astro.config.mjs`.
+`crafter.ing` is canonical. `research.crafter.ing` redirects to it with a 308 configured on the Vercel domain, because the Astro adapter's build output replaces `vercel.json` routes. `dengue.crafter.ing` redirects to `/dengue/dashboard`, `/mapa` to `/dengue/mapa`, and `/ensayo` to `/dengue`. Canonical and OG URLs derive from `site` in `astro.config.mjs`.
