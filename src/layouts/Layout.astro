@@ -1,5 +1,7 @@
 ---
 import "../styles/global.css";
+import Analytics from "@vercel/analytics/astro";
+import SpeedInsights from "@vercel/speed-insights/astro";
 import EdgePatterns from "../components/EdgePatterns.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
@@ -110,6 +112,8 @@ const jsonLdBlocks = [siteJsonLd, ...jsonLd].map((entry) =>
 		<SiteHeader lang={lang} />
 		<div id="main-content" tabindex="-1"><slot /></div>
 		<SiteFooter lang={lang} />
+		<Analytics />
+		<SpeedInsights sampleRate={0.1} softNavs={false} />
 		<script>
 		const boot = () =>
 			import("../lib/webmcp")
