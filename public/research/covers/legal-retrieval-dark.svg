@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Hybrid RRF retrieval over 21,244 Peruvian legal norms">
 <rect width="320" height="200" fill="#0b1510"/>
-<text x="18" y="26" fill="#8da093" font-family="Geist Mono, ui-monospace, monospace" font-size="9" letter-spacing="1.1">LEGALIZE-PE · HYBRID RRF</text>
+<text x="18" y="26" fill="#8da093" font-family="Geist Mono, ui-monospace, monospace" font-size="9" letter-spacing="1.1">AMICUS-EVAL · HYBRID RRF</text>
 <text x="302" y="26" text-anchor="end" fill="#6fd3c1" font-family="Geist Mono, ui-monospace, monospace" font-size="9">21,244 NORMS</text>
 <text x="36" y="54" fill="#8da093" font-family="Geist Mono, ui-monospace, monospace" font-size="8.5">FTS</text>
 <text x="116" y="54" fill="#8da093" font-family="Geist Mono, ui-monospace, monospace" font-size="8.5">VECTOR</text>

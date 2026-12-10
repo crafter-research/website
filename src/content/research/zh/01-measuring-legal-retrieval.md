@@ -9,16 +9,16 @@ date: 2026-06-18
 status: result
 urlSlug: measuring-legal-retrieval
 lang: zh
-project: legalize-pe
+project: amicus-eval
 author: railly
 tags: [retrieval, evaluacion, rag, ablation, legal-nlp]
 ---
 
 ## 系统
 
-[legalize-pe](https://legalize-pe.crafter.ing) 是一个开放的、用 git 版本化的秘鲁法律规范语料库：约 21,000 个 markdown 文档，包括全国以及 26 个地区辖区。在它之上我们构建了 [amicus](https://amicus.crafter.ing)，一个用通俗西班牙语回答并引用规范的法律研究助手。
+我们在约 21,000 条秘鲁法律规范（全国加 26 个地区辖区）之上构建了 [amicus](https://amicus.crafter.ing)，一个用通俗西班牙语回答并引用规范的法律研究助手。目前用于 Lean 4 秘鲁立法形式化验证的继任项目是 [leyes-pe](https://leyes-pe.crafter.ing)。
 
-本记录中的一切都可复现。语料库位于 [legalize-pe](https://github.com/crafter-research/legalize-pe)，其检索引擎位于 [legalize-pe-engine](https://github.com/crafter-research/legalize-pe-engine)。评估框架、gold set 以及下面每一项指标都来自 [amicus-eval](https://github.com/crafter-research/amicus-eval)，一个你可以自己重新运行的开放基准。还有一个 [amicus-sdk](https://github.com/crafter-research/amicus-sdk)（`@crafter/amicus` CLI 和 MCP 服务器）可以直接查询语料库。
+本评估记录中的一切都可复现。评估框架、gold set 以及下面每一项指标都来自 [amicus-eval](https://github.com/crafter-research/amicus-eval)，一个你可以自己重新运行的开放基准。还有一个 [amicus-sdk](https://github.com/crafter-research/amicus-sdk)（`@crafter/amicus` CLI 和 MCP 服务器）可以直接查询秘鲁法律规范。
 
 检索是最难的部分。这个 pipeline 堆叠了三个部件：
 

@@ -17,7 +17,7 @@ const research = defineCollection({
 			.default("milestone"),
 		urlSlug: z.string(),
 		lang: langEnum,
-		project: z.string().default("legalize-pe"),
+		project: z.string().default("leyes-pe"),
 		author: authorId.default("railly"),
 		tags: z.array(z.string()).default([]),
 		supersedes: z.string().optional(),

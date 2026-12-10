@@ -164,50 +164,48 @@ export const projects = [
 		},
 	},
 	{
-		slug: "legalize-peru",
-		name: "Legalize Perú",
-		maturity: "published",
+		slug: "leyes-pe",
+		name: "leyes-pe",
+		maturity: "maintained",
 		featured: true,
 		publicSafe: true,
-		artifactTypes: ["corpus", "cli", "api", "web"],
+		artifactTypes: ["web", "cli", "corpus", "eval"],
 		summary: {
-			en: "A versioned corpus of Peruvian law and the open engine that produces, audits, and serves it.",
-			es: "Corpus versionado de legislación peruana y el motor abierto que lo produce, audita y publica.",
+			en: "Formal verification of Peruvian legislation in Lean 4 over official MINJUSDH SPIJ texts, plus live Congress SPLey bill checks.",
+			es: "Verificación formal de legislación peruana en Lean 4 sobre textos oficiales del SPIJ (MINJUSDH) y monitor en vivo de proyectos de ley del Congreso.",
 		},
 		evidence: [
 			{
-				label: { en: "Corpus", es: "Corpus" },
+				label: { en: "Formal proofs", es: "Pruebas formales" },
 				value: {
-					en: "21,244 norms · ~98% full text",
-					es: "21,244 normas · ~98% con texto completo",
+					en: "453 Lean 4 theorems · 0 native_decide",
+					es: "453 teoremas Lean 4 · 0 native_decide",
 				},
-				sourceUrl: "https://github.com/crafter-research/legalize-pe",
+				sourceUrl: "https://github.com/crafter-research/leyes-pe",
 			},
 			{
-				label: { en: "Coverage", es: "Cobertura" },
-				value: { en: "26 jurisdictions", es: "26 jurisdicciones" },
-				sourceUrl:
-					"https://github.com/crafter-research/legalize-pe#cobertura-regional",
+				label: { en: "Audited scope", es: "Alcance auditado" },
+				value: {
+					en: "85 norms · 10,980 articles · 97 findings",
+					es: "85 normas · 10,980 artículos · 97 hallazgos",
+				},
+				sourceUrl: "https://leyes-pe.crafter.ing",
 			},
 		],
 		links: [
 			{
-				label: { en: "Search the corpus", es: "Buscar en el corpus" },
-				url: "https://legalize-pe.crafter.ing",
+				label: { en: "Explore findings", es: "Explorar hallazgos" },
+				url: "https://leyes-pe.crafter.ing",
 			},
 			{
-				label: { en: "Corpus", es: "Corpus" },
-				url: "https://github.com/crafter-research/legalize-pe",
-			},
-			{
-				label: { en: "Engine", es: "Motor" },
-				url: "https://github.com/crafter-research/legalize-pe-engine",
+				label: { en: "Source", es: "Código" },
+				url: "https://github.com/crafter-research/leyes-pe",
 			},
 		],
-		verifiedAt: "2026-08-20",
+		verifiedAt: "2026-12-10",
 		limitation: {
-			en: "The engine is pre-1.0, and the current refresh cadence is not yet documented as an operating commitment.",
-			es: "El motor es pre-1.0 y la frecuencia de actualización aún no está documentada como compromiso operativo.",
+			en: "The pilot covers 85 core national and regional norms from SPIJ; formal proofs verify textual and structural facts, not legal advice.",
+			es: "El piloto cubre 85 normas nacionales y regionales del SPIJ; las pruebas formales certifican hechos textuales y estructurales, no dictámenes legales.",
 		},
 	},
 	{

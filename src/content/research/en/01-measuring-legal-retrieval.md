@@ -9,16 +9,16 @@ date: 2026-06-18
 status: result
 urlSlug: measuring-legal-retrieval
 lang: en
-project: legalize-pe
+project: amicus-eval
 author: railly
 tags: [retrieval, evaluation, rag, ablation, legal-nlp]
 ---
 
 ## The system
 
-[legalize-pe](https://legalize-pe.crafter.ing) is an open, git-versioned corpus of Peruvian legal norms: ~21,000 markdown documents, national plus 26 regional jurisdictions. On top of it we built [amicus](https://amicus.crafter.ing), a legal research assistant that answers questions in plain Spanish and cites the norm.
+We built [amicus](https://amicus.crafter.ing), a legal research assistant over ~21,000 Peruvian legal norms (national plus 26 regional jurisdictions) that answers questions in plain Spanish and cites the norm. Our active successor project for formal statutory verification in Lean 4 is [leyes-pe](https://leyes-pe.crafter.ing).
 
-Everything in this log is reproducible. The corpus lives in [legalize-pe](https://github.com/crafter-research/legalize-pe) and its retrieval engine in [legalize-pe-engine](https://github.com/crafter-research/legalize-pe-engine). The eval harness, gold set, and every metric below come from [amicus-eval](https://github.com/crafter-research/amicus-eval), an open benchmark you can rerun yourself. There is also an [amicus-sdk](https://github.com/crafter-research/amicus-sdk) (the `@crafter/amicus` CLI and MCP server) for querying the corpus directly.
+Everything in this evaluation log is reproducible. The eval harness, gold set, and every metric below come from [amicus-eval](https://github.com/crafter-research/amicus-eval), an open benchmark you can rerun yourself. There is also an [amicus-sdk](https://github.com/crafter-research/amicus-sdk) (the `@crafter/amicus` CLI and MCP server) for querying Peruvian norms directly.
 
 Retrieval is the hard part. The pipeline stacks three pieces:
 
