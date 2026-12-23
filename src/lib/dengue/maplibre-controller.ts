@@ -62,6 +62,10 @@ export interface MapController {
 	selectDistrictBySlug: (slug: string) => Promise<void>;
 	restoreSavedLocation: () => Promise<boolean>;
 	locateUser: () => Promise<void>;
+	setVaccinationOverlay: (geojson: unknown, visible: boolean) => void;
+	focusVaccinationPoint: (lng: number, lat: number) => void;
+	fitVaccinationPoints: (points: Array<[number, number]>) => void;
+	onVaccinationPinClick: (cb: (siteId: string) => void) => void;
 	zoomIn: () => void;
 	zoomOut: () => void;
 	resetCamera: () => void;
@@ -142,6 +146,9 @@ export function createDashboardMap(
 	let basemapMode: "map" | "satellite" = "map";
 	let mapReady = false;
 	let currentLight = isLightTheme();
+	let vaxVisible = false;
+	let vaxData: MapGeoData = { type: "FeatureCollection", features: [] };
+	let vaxPinClickCb: ((siteId: string) => void) | null = null;
 
 	const syncLevelButtons = () => {
 		plateEl?.setAttribute("data-map-level", level);
@@ -500,6 +507,18 @@ export function createDashboardMap(
 		if (map.getLayer("hover-line")) {
 			map.setPaintProperty("hover-line", "line-color", r.ink);
 		}
+		const vaxVis = vaxVisible ? "visible" : "none";
+		for (const lid of ["vax-halo", "vax-pins", "vax-pins-selected"]) {
+			if (map.getLayer(lid)) {
+				map.setLayoutProperty(lid, "visibility", vaxVis);
+			}
+		}
+		if (map.getLayer("vax-pins")) {
+			map.setPaintProperty("vax-pins", "circle-stroke-color", r.base);
+		}
+		if (map.getLayer("vax-pins-selected")) {
+			map.setPaintProperty("vax-pins-selected", "circle-stroke-color", r.base);
+		}
 	};
 
 	const updateFocusMask = () => {
@@ -752,6 +771,10 @@ export function createDashboardMap(
 			type: "geojson",
 			data: { type: "FeatureCollection", features: [] },
 		});
+		map.addSource("vax-src", {
+			type: "geojson",
+			data: vaxData,
+		});
 
 		const r = getRamp(currentLight);
 		map.addLayer({
@@ -934,6 +957,100 @@ export function createDashboardMap(
 				"circle-stroke-width": 2,
 			},
 		});
+		map.addLayer({
+			id: "vax-halo",
+			type: "circle",
+			source: "vax-src",
+			layout: { visibility: vaxVisible ? "visible" : "none" },
+			filter: ["==", ["get", "inSelectedDistrict"], 1],
+			paint: {
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					9,
+					8,
+					12,
+					14,
+					15,
+					20,
+				],
+				"circle-color": [
+					"case",
+					["==", ["get", "verifyEntrance"], 1],
+					"#d97706",
+					"#0d9488",
+				],
+				"circle-blur": 0.7,
+				"circle-opacity": 0.34,
+			},
+		});
+		map.addLayer({
+			id: "vax-pins",
+			type: "circle",
+			source: "vax-src",
+			layout: { visibility: vaxVisible ? "visible" : "none" },
+			paint: {
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					9,
+					["case", ["==", ["get", "inSelectedDistrict"], 1], 5.6, 3.4],
+					12,
+					["case", ["==", ["get", "inSelectedDistrict"], 1], 7.8, 4.6],
+					15,
+					["case", ["==", ["get", "inSelectedDistrict"], 1], 10, 6],
+				],
+				"circle-color": [
+					"case",
+					["==", ["get", "verifyEntrance"], 1],
+					"#f59e0b",
+					"#14b8a6",
+				],
+				"circle-opacity": [
+					"case",
+					["==", ["get", "inSelectedDistrict"], 1],
+					0.98,
+					0.34,
+				],
+				"circle-stroke-color": r.base,
+				"circle-stroke-width": [
+					"case",
+					["==", ["get", "inSelectedDistrict"], 1],
+					2.2,
+					1.1,
+				],
+			},
+		});
+		map.addLayer({
+			id: "vax-pins-selected",
+			type: "circle",
+			source: "vax-src",
+			layout: { visibility: vaxVisible ? "visible" : "none" },
+			filter: ["==", ["get", "isSelected"], 1],
+			paint: {
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					9,
+					7,
+					12,
+					9.5,
+					15,
+					12,
+				],
+				"circle-color": [
+					"case",
+					["==", ["get", "verifyEntrance"], 1],
+					"#f59e0b",
+					"#14b8a6",
+				],
+				"circle-stroke-color": r.base,
+				"circle-stroke-width": 2.6,
+			},
+		});
 
 		mapReady = true;
 		updateFocusMask();
@@ -1062,6 +1179,12 @@ export function createDashboardMap(
 		};
 		map.on("mousemove", "h3-bubbles", (e) => {
 			if (map.getZoom() < 9.0) return;
+			if (
+				vaxVisible &&
+				map.queryRenderedFeatures(e.point, { layers: ["vax-pins"] }).length > 0
+			) {
+				return;
+			}
 			const f = e.features?.[0];
 			if (!f) return;
 			map.getCanvas().style.cursor = "pointer";
@@ -1074,13 +1197,55 @@ export function createDashboardMap(
 		});
 		map.on("click", "h3-bubbles", (e) => {
 			if (map.getZoom() < 9.0) return;
+			if (
+				vaxVisible &&
+				map.queryRenderedFeatures(e.point, { layers: ["vax-pins"] }).length > 0
+			) {
+				return;
+			}
 			const f = e.features?.[0];
 			if (!f) return;
 			const p = f.properties as unknown as H3Props;
 			showH3Tip(p, e.point);
 		});
 
+		map.on("mousemove", "vax-pins", (e) => {
+			if (!vaxVisible) return;
+			const f = e.features?.[0];
+			if (!f || !tip) return;
+			map.getCanvas().style.cursor = "pointer";
+			const p = f.properties as Record<string, string | number>;
+			const warnLine =
+				Number(p.verifyEntrance) === 1
+					? `<div><span class="sw anom"></span>Confirmar ingreso antes de trazar ruta</div>`
+					: "";
+			tip.innerHTML =
+				`<strong>${String(p.name ?? "")}</strong>` +
+				`<div><span class="sw sig"></span>${String(p.district ?? "")} · DIRIS ${String(p.diris ?? "")}</div>` +
+				`<div><span class="sw ctx"></span>${String(p.address ?? "")} · ${String(p.hours ?? "")}</div>` +
+				warnLine;
+			tip.style.opacity = "1";
+			placeTip(e.point);
+		});
+		map.on("mouseleave", "vax-pins", () => {
+			map.getCanvas().style.cursor = "";
+			if (tip) tip.style.opacity = "0";
+		});
+		map.on("click", "vax-pins", (e) => {
+			if (!vaxVisible) return;
+			const f = e.features?.[0];
+			if (!f) return;
+			const id = String((f.properties as Record<string, unknown>).id ?? "");
+			if (id && vaxPinClickCb) vaxPinClickCb(id);
+		});
+
 		map.on("mousemove", "dists-fill", (e) => {
+			if (
+				vaxVisible &&
+				map.queryRenderedFeatures(e.point, { layers: ["vax-pins"] }).length > 0
+			) {
+				return;
+			}
 			if (
 				h3Enabled &&
 				map.getZoom() >= 9.0 &&
@@ -1109,6 +1274,12 @@ export function createDashboardMap(
 			if (tip) tip.style.opacity = "0";
 		});
 		map.on("click", "dists-fill", (e) => {
+			if (
+				vaxVisible &&
+				map.queryRenderedFeatures(e.point, { layers: ["vax-pins"] }).length > 0
+			) {
+				return;
+			}
 			if (
 				h3Enabled &&
 				map.getZoom() >= 9.0 &&
@@ -1365,6 +1536,45 @@ export function createDashboardMap(
 			return false;
 		},
 		locateUser,
+		setVaccinationOverlay: (geojson, visible) => {
+			vaxVisible = visible;
+			vaxData = geojson as MapGeoData;
+			if (map && mapReady) {
+				const src = map.getSource("vax-src") as GeoJSONSource | undefined;
+				src?.setData(vaxData);
+				updateLayerStyles();
+			}
+		},
+		focusVaccinationPoint: (lng, lat) => {
+			map?.flyTo({
+				center: [lng, lat],
+				zoom: Math.max(map.getZoom(), 14.2),
+				duration: 550,
+			});
+		},
+		fitVaccinationPoints: (points) => {
+			if (!map || points.length === 0) return;
+			let minLng = Infinity;
+			let maxLng = -Infinity;
+			let minLat = Infinity;
+			let maxLat = -Infinity;
+			for (const [lng, lat] of points) {
+				if (lng < minLng) minLng = lng;
+				if (lng > maxLng) maxLng = lng;
+				if (lat < minLat) minLat = lat;
+				if (lat > maxLat) maxLat = lat;
+			}
+			map.fitBounds(
+				[
+					[minLng - 0.015, minLat - 0.015],
+					[maxLng + 0.015, maxLat + 0.015],
+				],
+				{ padding: 56, maxZoom: 13.8, duration: 550 },
+			);
+		},
+		onVaccinationPinClick: (cb) => {
+			vaxPinClickCb = cb;
+		},
 		zoomIn: () => map?.zoomIn({ duration: 220 }),
 		zoomOut: () => map?.zoomOut({ duration: 220 }),
 		resetCamera: () => {

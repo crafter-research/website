@@ -1,5 +1,6 @@
 import { createDashboardMap } from "./maplibre-controller";
 import type { DengueSnapshot } from "./types";
+import { mountVaccinationFeature } from "./vaccination-ui";
 
 export function mountDengueMapOnly(data: DengueSnapshot) {
 	const mapCtrl = createDashboardMap(data, () => {});
@@ -61,6 +62,8 @@ export function mountDengueMapOnly(data: DengueSnapshot) {
 	const initDist = sp.get("distrito");
 	const initZona = sp.get("zona");
 	const initVista = sp.get("vista");
+	const initVacuna = sp.get("vacuna") === "1";
+	const vacunaPreview = sp.get("vacuna_preview") === "1";
 	if (initVista === "satelite") {
 		mapCtrl.setBasemap("satellite");
 		document
@@ -69,11 +72,22 @@ export function mountDengueMapOnly(data: DengueSnapshot) {
 				b.classList.toggle("active", b.dataset.dbBase === "satellite");
 			});
 	}
-	if (initDist) {
-		void mapCtrl.selectDistrictBySlug(initDist);
-	} else if (initZona) {
-		void mapCtrl.zoomPreset(initZona);
+	if (initVacuna) {
+		void mountVaccinationFeature(mapCtrl, {
+			openInitially: true,
+			previewOverride: vacunaPreview,
+		});
 	} else {
-		void mapCtrl.restoreSavedLocation();
+		if (initDist) {
+			void mapCtrl.selectDistrictBySlug(initDist);
+		} else if (initZona) {
+			void mapCtrl.zoomPreset(initZona);
+		} else {
+			void mapCtrl.restoreSavedLocation();
+		}
+		void mountVaccinationFeature(mapCtrl, {
+			openInitially: false,
+			previewOverride: vacunaPreview,
+		});
 	}
 }
