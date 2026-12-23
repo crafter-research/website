@@ -44,6 +44,14 @@ const description =
 						aria-current="page"
 						>Dashboard</a
 					>
+					<a class="db-nav-tab" href="/dengue/mapa">Mapa</a>
+					<a
+						class="db-nav-tab"
+						id="db-vax-nav-link"
+						href="/dengue/mapa?vacuna=1"
+						hidden
+						>Vacunación 26-27 dic</a
+					>
 					<a
 						class="db-nav-tab"
 						href="/dengue/data/snapshot-2026-12-03.json"
@@ -52,6 +60,14 @@ const description =
 						>JSON</a
 					>
 				</nav>
+				<script is:inline>
+					(() => {
+						const el = document.getElementById("db-vax-nav-link");
+						if (el && Date.now() < Date.parse("2026-12-27T19:00:00-05:00")) {
+							el.hidden = false;
+						}
+					})();
+				</script>
 			</div>
 
 			<h1 class="db-title">Observatorio de Dengue en el Perú 2026</h1>

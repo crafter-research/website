@@ -84,6 +84,19 @@ const description =
 		</div>
 
 		<div class="dm-hud-top-right">
+			<div class="dm-pill-group">
+				<button
+					type="button"
+					id="dm-vax-toggle"
+					class="dm-vax-trigger"
+					aria-expanded="false"
+					aria-controls="dm-vax-panel"
+					hidden
+					title="Consulta si te corresponde la vacuna gratuita y ubica las 59 sedes del 26 y 27 de diciembre en Lima"
+				>
+					Dónde vacunarme · 26-27 dic
+				</button>
+			</div>
 			<div class="dm-pill-group" role="group" aria-label="Tipo de mapa base">
 				<button type="button" class="active" data-db-base="map">Mapa</button>
 				<button type="button" data-db-base="satellite">Satélite</button>
@@ -128,6 +141,74 @@ const description =
 				</p>
 			</details>
 		</div>
+
+		<aside
+			id="dm-vax-panel"
+			class="dm-vax-panel"
+			aria-label="Dónde vacunarme y cobertura gratuita contra el dengue"
+			hidden
+		>
+			<div class="dm-drawer-close">
+				<span>Dónde vacunarme · 26 y 27 dic</span>
+				<button type="button" id="dm-vax-close" aria-label="Cerrar panel de vacunación">
+					×
+				</button>
+			</div>
+			<div class="dm-vax-body">
+				<div class="dm-vax-intro">
+					<h2>¿Me corresponde la vacuna gratuita?</h2>
+					<p>
+						Consulta solo con <strong>edad y distrito del DNI</strong>. No pedimos el número ni guardamos datos personales.
+					</p>
+				</div>
+
+				<div class="dm-vax-form">
+					<label class="dm-vax-field" for="dm-vax-district">
+						<span>Distrito del DNI (o equivalente)</span>
+						<select id="dm-vax-district">
+							<option value="">Selecciona un distrito…</option>
+						</select>
+					</label>
+
+					<div class="dm-vax-row">
+						<label class="dm-vax-field dm-vax-age-field" for="dm-vax-age">
+							<span>Edad (años)</span>
+							<input
+								id="dm-vax-age"
+								type="number"
+								inputmode="numeric"
+								min="0"
+								max="120"
+								placeholder="Ej. 14"
+							>
+						</label>
+						<div class="dm-vax-field">
+							<span>Día</span>
+							<div class="dm-vax-days" role="group" aria-label="Día de la jornada">
+								<button type="button" class="dg-chip active" data-vax-day="both">26 y 27</button>
+								<button type="button" class="dg-chip" data-vax-day="2026-12-26">Sáb 26</button>
+								<button type="button" class="dg-chip" data-vax-day="2026-12-27">Dom 27</button>
+							</div>
+						</div>
+					</div>
+
+					<label class="dm-vax-check">
+						<input type="checkbox" id="dm-vax-hw">
+						<span>Soy personal de salud (hasta 59 años · RM 1059-2026)</span>
+					</label>
+				</div>
+
+				<div id="dm-vax-result"></div>
+				<div id="dm-vax-sites" class="dm-vax-sites"></div>
+
+				<details class="dm-vax-details">
+					<summary>Requisitos y restricciones del Minsa +</summary>
+					<div id="dm-vax-reqs"></div>
+				</details>
+
+				<footer id="dm-vax-sources" class="dm-vax-sources"></footer>
+			</div>
+		</aside>
 
 		<aside class="dm-drawer" aria-label="Detalle de zona seleccionada">
 			<div class="dm-drawer-close">
